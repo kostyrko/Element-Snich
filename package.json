@@ -1,0 +1,27 @@
+{
+  "name": "element-snitch",
+  "version": "0.1.0",
+  "description": "Point at an element and copy its measurements as a bug report.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "check": "tsc --noEmit && biome check .",
+    "format": "biome check --write .",
+    "build": "node scripts/build.ts",
+    "test:unit": "playwright test --project=unit",
+    "test:browser": "npm run build && node scripts/build.ts --test && playwright test --project=browser",
+    "test": "npm run check && npm run test:unit && npm run test:browser"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1",
+    "@types/chrome": "0.3.10",
+    "@types/node": "26.6.12",
+    "axe-core": "4.14.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

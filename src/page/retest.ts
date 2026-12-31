@@ -1,0 +1,92 @@
+// What a report carries so that it can be checked again, and reading it back.
+// A pasted report comes from outside, so nothing in it is trusted.
+import type { Step } from "./locator.ts";
+import type { Expectation } from "./report.ts";
+import { VALUE_NAMES, type ValueName } from "./snapshot.ts";
+
+export interface RetestItem {
+  element: string;
+  testId?: string;
+  locator: Step[];
+  viewport: { width: number; height: number };
+  hovered: boolean;
+  note: string;
+  expected: Partial<Record<ValueName, Expectation>>;
+  /** What was measured then, for the values that have an expectation. */
+  before: Partial<Record<ValueName, string>>;
+}
+
+const LINE = /Retest data: `(.+)`/g;
+const MAX_LENGTH = 1_000_000;
+const MAX_ITEMS = 500;
+
+const isWorthRetesting = ({ note, expected }: RetestItem) =>
+  note !== "" || Object.keys(expected).length > 0;
+
+/** One line for the end of a Markdown report. Tables can't be read back once a tool reformats them. */
+export function writeRetestLine(items: RetestItem[]): string[] {
+  const useful = items.filter(isWorthRetesting);
+  if (useful.length === 0) return [];
+  return ["", `Retest data: \`${JSON.stringify(useful).replaceAll("`", "\\u0060")}\``];
+}
+
+/** Reads a report in any of our formats. Returns an empty list if there is nothing to retest. */
+export function readRetestItems(report: string): RetestItem[] {
+  if (report.length > MAX_LENGTH) return [];
+  const lines = [...report.matchAll(LINE)].flatMap(([, json = ""]) => parseList(json));
+  const items = lines.length > 0 ? lines : parseList(report);
+  return items.flatMap(readItem).filter(isWorthRetesting).slice(0, MAX_ITEMS);
+}
+
+function parseList(json: string): unknown[] {
+  try {
+    const data: unknown = JSON.parse(json);
+    if (Array.isArray(data)) return data;
+    const list = isObject(data) ? data.retest : undefined;
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function readItem(data: unknown): RetestItem[] {
+  if (!isObject(data) || typeof data.element !== "string" || !Array.isArray(data.locator))
+    return [];
+  const locator = data.locator.filter(isStep);
+  if (locator.length !== data.locator.length || locator.length === 0) return [];
+  const { viewport, expected, before } = data;
+  const size = isObject(viewport) ? viewport : {};
+
+  const wanted: RetestItem["expected"] = {};
+  const measured: RetestItem["before"] = {};
+  for (const name of VALUE_NAMES) {
+    const expectation = isObject(expected) ? expected[name] : undefined;
+    if (!isObject(expectation) || typeof expectation.typed !== "string") continue;
+    const { typed, value } = expectation;
+    wanted[name] = typeof value === "string" ? { typed, value } : { typed };
+    const earlier = isObject(before) ? before[name] : undefined;
+    if (typeof earlier === "string") measured[name] = earlier;
+  }
+  return [
+    {
+      element: data.element,
+      ...(typeof data.testId === "string" ? { testId: data.testId } : {}),
+      locator,
+      viewport: { width: Number(size.width) || 0, height: Number(size.height) || 0 },
+      hovered: data.hovered === true,
+      note: typeof data.note === "string" ? data.note : "",
+      expected: wanted,
+      before: measured,
+    },
+  ];
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isStep = (value: unknown): value is Step =>
+  Array.isArray(value) &&
+  value.length === 3 &&
+  typeof value[0] === "string" &&
+  Number.isInteger(value[1]) &&
+  Number.isInteger(value[2]);

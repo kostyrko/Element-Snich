@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Control page</title>
+    <link rel="stylesheet" href="control.css" />
+    <script src="control.js" defer></script>
+  </head>
+  <body>
+    <!-- 160 × 40 CSS px, 14 px text and 20 px line height, all set in control.css. -->
+    <button id="buy" type="button" data-testid="buy"><span id="icon"></span>Buy</button>
+    <p>Clicks: <output id="count">0</output></p>
+    <label>Card number <input id="card" value="FICTIONAL-4242" /></label>
+    <iframe id="frame" src="frame.html" title="Frame"></iframe>
+    <div id="menu" popover>Menu <button id="menu-item" type="button">Item</button></div>
+    <dialog id="dialog">
+      <button id="dialog-button" type="button">In a dialog</button>
+      <div id="open-host"></div>
+    </dialog>
+    <div id="closed-host"></div>
+    <div id="far-down">Far down the page</div>
+  </body>
+</html>

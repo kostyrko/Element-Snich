@@ -1,0 +1,37 @@
+.b {
+  height: 30px;
+  color: rgb(0 0 0);
+  background: rgb(200 200 200);
+  border: 0;
+  font-size: 14px;
+  transition: background 0.2s;
+}
+
+.b:hover {
+  background: rgb(0 0 255);
+}
+
+.b:focus-visible {
+  outline: 4px solid rgb(255 0 0);
+}
+
+.b:active {
+  background: rgb(0 128 0);
+}
+
+#odd {
+  font-size: 16px;
+}
+
+#hidden {
+  display: none;
+}
+
+#pale {
+  color: rgb(190 190 190);
+}
+
+#tiny {
+  width: 10px;
+  height: 10px;
+}
