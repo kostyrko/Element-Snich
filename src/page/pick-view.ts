@@ -1,5 +1,6 @@
 import { copyText } from "./clipboard.ts";
-import { create } from "./elements.ts";
+import { create, createPicture } from "./elements.ts";
+import { LOGO } from "./logo.ts";
 import { comparisons, elementName, FORMATS, type Format, sizeOf, titleOf } from "./report.ts";
 import {
   OUTCOMES,
@@ -98,7 +99,7 @@ export function createPickView(
       );
       await copy(text, `Copied ${count(findings.length)} as ${format.value}`);
     },
-    "button primary",
+    "primary",
   );
   const sessionFooter = create("div", "footer", format, copySession);
 
@@ -114,7 +115,7 @@ export function createPickView(
     ui.button(
       "Copy retest result",
       () => copy(retestToMarkdown(results, skipped), "Copied the retest result"),
-      "button primary",
+      "primary",
     ),
   );
   const retestBody = create(
@@ -124,7 +125,7 @@ export function createPickView(
     create(
       "div",
       "buttons",
-      ui.button("Check", () => actions.startRetest(pasted.value), "button primary"),
+      ui.button("Check", () => actions.startRetest(pasted.value), "primary"),
     ),
     warning,
     summary,
@@ -136,13 +137,15 @@ export function createPickView(
   const element = create(
     "section",
     "panel pick-view",
-    create("header", "header", hint, ui.button("Close", actions.close)),
     create(
-      "div",
-      "bar",
-      create("div", "buttons", sessionButton, retestButton, move.button),
-      status,
+      "header",
+      "header",
+      createPicture("logo", 32, LOGO),
+      hint,
+      move.button,
+      ui.iconButton("close", "Close", actions.close),
     ),
+    create("div", "bar", status, create("div", "buttons", sessionButton, retestButton)),
     sessionBody,
     sessionFooter,
     retestBody,
@@ -240,10 +243,12 @@ export function createPickView(
       remarks,
       item: { number },
     } = result;
+    const badge = create("span", "badge", `${number}. ${outcome}`);
+    badge.dataset.outcome = outcome;
     const item = create(
       "li",
       "",
-      create("strong", "", `${number}. ${outcome}: ${retestTitle(result)}`),
+      create("strong", "", badge, ` ${retestTitle(result)}`),
       ...values.map(({ name, before, now, expected, result: valueOutcome }) =>
         create(
           "p",

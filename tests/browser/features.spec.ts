@@ -388,3 +388,23 @@ test("Esc still closes the inspector after the extension was reloaded", async ({
   await inspector.page.keyboard.press("Escape");
   await expect(inspector.host).toHaveCount(0);
 });
+
+test("a page's own variables don't change the panel's colours", async ({ inspector }) => {
+  await inspector.page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("* { --ink: #fff; --paper: #fff }");
+    document.adoptedStyleSheets.push(sheet);
+  });
+  await inspector.open();
+  await expect(inspector.pickView).toHaveCSS("color", "rgb(8, 38, 55)");
+});
+
+test("in a low window the whole panel scrolls", async ({ inspector }) => {
+  await inspector.page.setViewportSize({ width: 640, height: 360 });
+  await inspector.open();
+  await inspector.page.mouse.click(5, 5);
+  const copy = inspector.button("Copy report");
+  await copy.scrollIntoViewIfNeeded();
+  await expect(copy).toBeInViewport();
+  expect(await inspector.panel.evaluate((panel) => panel.scrollTop)).toBeGreaterThan(0);
+});

@@ -63,8 +63,8 @@ const LOST =
   "This element is no longer on the page. The page may have replaced it. " +
   "These values are from when you picked it.";
 const CHANGED =
-  "The page has changed since you picked this element, or it looks different without the pointer " +
-  "over it. Choose Refresh values to measure it again.";
+  "The page has changed, or the element looks different without the pointer. " +
+  "Choose Refresh values to measure it again.";
 const PANEL_SPACE = 412;
 const CHECK_EVERY_MS = 200;
 // Kept from the page while states are recorded, along with presses.

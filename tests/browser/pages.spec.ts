@@ -197,7 +197,7 @@ test("holding Esc closes only the inspector", async ({ inspector }) => {
 
 test("the panel scrolls on a page that blocks the wheel", async ({ inspector }) => {
   const { page, panel } = inspector;
-  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.setViewportSize({ width: 1280, height: 500 });
   await page.evaluate(() => {
     document.addEventListener("wheel", (event) => event.preventDefault(), { passive: false });
   });

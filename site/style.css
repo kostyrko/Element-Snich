@@ -1,0 +1,511 @@
+@font-face {
+  font-family: Archivo;
+  src: url("archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+/* The panel's colours, so that the page and the tool look like one thing. */
+:root {
+  color-scheme: light dark;
+  --tile: #082637;
+  --whistle: #52e0e6;
+  --pea: #f5b33c;
+  --paper: light-dark(#fff, #0b2433);
+  --soft: light-dark(#e6f3f5, #123244);
+  --ink: light-dark(#082637, #eef8fa);
+  --quiet: light-dark(#48616e, #a9c3ce);
+  --line: light-dark(#c9d9e0, #24485b);
+  --accent: light-dark(#006975, #52e0e6);
+  --on-accent: light-dark(#fff, #082637);
+  --edge: clamp(20px, 5vw, 72px);
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: 24px;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font:
+    18px / 1.55 Archivo,
+    system-ui,
+    sans-serif;
+}
+
+.top,
+.hero,
+main,
+footer {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: var(--edge);
+}
+
+#content:focus {
+  outline: none;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+h1,
+h2 {
+  font-stretch: 116%;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+h1 {
+  max-width: 13ch;
+  font-size: clamp(42px, 8vw, 104px);
+  line-height: 0.98;
+}
+
+h2 {
+  font-size: clamp(28px, 3.4vw, 42px);
+}
+
+h3 {
+  font-size: 21px;
+}
+
+p,
+ol,
+ul {
+  max-width: 62ch;
+  margin: 16px 0 0;
+}
+
+li + li {
+  margin-top: 12px;
+}
+
+code {
+  padding: 1px 6px;
+  background: var(--soft);
+  border-radius: 5px;
+  font:
+    0.88em ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  margin: 0;
+  padding: 22px 24px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #eef8fa;
+  background: light-dark(#082637, #061a27);
+  border-radius: 14px;
+  font:
+    14px / 1.65 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.button {
+  display: inline-block;
+  padding: 11px 18px;
+  color: var(--on-accent);
+  background: var(--accent);
+  /* Seen only in high contrast mode. */
+  border: 2px solid transparent;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: light-dark(#082637, #fff);
+}
+
+.skip {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip:focus {
+  top: 12px;
+  left: 12px;
+  z-index: 1;
+  padding: 8px 12px;
+  background: var(--paper);
+}
+
+/* Dark in both themes, like the icon. */
+.intro {
+  --accent: var(--whistle);
+  --on-accent: var(--tile);
+  color: #eef8fa;
+  background: light-dark(#082637, #061a27);
+}
+
+.intro .button:hover {
+  background: #fff;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 32px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 20px;
+}
+
+.top nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 26px;
+}
+
+.top a {
+  padding-block: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.top nav a:hover {
+  text-decoration: underline;
+}
+
+.logo {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.hero {
+  padding-block: clamp(40px, 7vw, 96px) clamp(130px, 14vw, 190px);
+}
+
+.lead {
+  max-width: 52ch;
+  margin-top: 28px;
+  font-size: clamp(19px, 1.8vw, 23px);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  align-items: center;
+  margin-top: 30px;
+}
+
+main > section {
+  margin-top: clamp(72px, 10vw, 128px);
+}
+
+/* It starts in the dark part, so that the first screen already shows something to do. */
+main > .try {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  margin-top: clamp(-120px, -9vw, -84px);
+  overflow: hidden;
+  background: var(--soft);
+  border-radius: 24px;
+}
+
+.task {
+  padding: clamp(24px, 4vw, 52px);
+}
+
+.task h2 {
+  font-size: clamp(26px, 2.8vw, 36px);
+}
+
+.task ol {
+  padding-left: 22px;
+}
+
+.task strong {
+  display: block;
+}
+
+.second {
+  color: var(--ink);
+  background: none;
+  border-color: var(--accent);
+}
+
+.second:hover {
+  color: var(--on-accent);
+}
+
+.narrow-only {
+  display: none;
+}
+
+.message:empty {
+  display: none;
+}
+
+/* Somebody else's page: light in both themes, with its own font. */
+.sample {
+  color-scheme: light;
+  align-self: center;
+  margin: clamp(20px, 3vw, 40px);
+  padding: 28px;
+  color: #1d2733;
+  background: #fff;
+  border-radius: 10px;
+  font:
+    16px / 1.5 system-ui,
+    sans-serif;
+}
+
+.sample h3 {
+  font-size: 18px;
+  line-height: 28px;
+}
+
+.sample .terms {
+  margin: 4px 0 12px;
+  color: #a5b0b8;
+  font-size: 15px;
+}
+
+.sample ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sample li {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid #dfe5ea;
+}
+
+.sample small {
+  display: block;
+  color: #52606d;
+  font-size: 15px;
+}
+
+.sample button {
+  height: 40px;
+  padding: 0 20px;
+  color: #fff;
+  background: #35478c;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.sample li:last-child button {
+  height: 36px;
+}
+
+.sample[data-fixed] h3 {
+  font-size: 20px;
+}
+
+.sample[data-fixed] .terms {
+  color: #52606d;
+}
+
+.sample[data-fixed] li:last-child button {
+  height: 40px;
+}
+
+.questions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px clamp(32px, 6vw, 88px);
+  margin: 40px 0 0;
+}
+
+.questions dt {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.questions dd {
+  margin: 8px 0 0;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 460px);
+  gap: 40px clamp(32px, 7vw, 104px);
+  align-items: center;
+}
+
+.split img {
+  display: block;
+  width: 100%;
+  max-width: 390px;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 16px;
+  box-shadow: 0 16px 44px rgb(8 38 55 / 28%);
+}
+
+h2 + .split {
+  margin-top: 36px;
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  position: relative;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 0 30px 60px;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: -6px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: var(--tile);
+  background: var(--pea);
+  border-radius: 50%;
+  font-weight: 750;
+}
+
+.steps p {
+  margin-top: 6px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px clamp(28px, 4vw, 56px);
+  max-width: none;
+  margin-top: 32px;
+  padding: 0;
+  list-style: none;
+}
+
+.facts li {
+  margin: 0;
+}
+
+.facts strong {
+  display: block;
+  font-size: 21px;
+}
+
+.install {
+  padding: clamp(24px, 5vw, 64px);
+  background: var(--soft);
+  border-radius: 24px;
+}
+
+.install ol {
+  margin-top: 28px;
+  padding-left: 24px;
+}
+
+.install code {
+  background: var(--paper);
+}
+
+.install details {
+  margin-top: 20px;
+}
+
+summary {
+  width: fit-content;
+  padding-block: 4px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 32px;
+  justify-content: space-between;
+  margin-top: 72px;
+  padding-block: 8px 36px;
+  font-size: 16px;
+}
+
+/* While the tool is open, the example makes room for its panel. */
+@media (width >= 1120px) {
+  :root:has(element-snitch) .try {
+    --beside: calc((100vw - min(100vw, 1240px)) / 2 + var(--edge));
+    margin-right: max(0px, 424px - var(--beside));
+  }
+
+  :root:has(element-snitch) .task {
+    padding: 28px;
+  }
+
+  :root:has(element-snitch) .sample {
+    margin: 28px 20px 28px 0;
+    padding: 20px;
+  }
+}
+
+@media (width < 1120px) {
+  .narrow-only {
+    display: inline;
+  }
+}
+
+@media (width < 860px) {
+  main > .try,
+  .questions,
+  .split,
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sample {
+    margin-top: 0;
+  }
+}

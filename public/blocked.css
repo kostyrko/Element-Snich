@@ -1,0 +1,18 @@
+body {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 300px;
+  margin: 0;
+  padding: 14px 16px;
+  color: light-dark(#082637, #eef8fa);
+  color-scheme: light dark;
+  background: light-dark(#fff, #0b2433);
+  font:
+    14px / 1.45 system-ui,
+    sans-serif;
+}
+
+p {
+  margin: 0;
+}

@@ -11,12 +11,14 @@
     "check": "tsc --noEmit && biome check .",
     "format": "biome check --write .",
     "build": "node scripts/build.ts",
+    "site": "npm run build && node scripts/site.ts",
     "test:unit": "playwright test --project=unit",
-    "test:browser": "npm run build && node scripts/build.ts --test && playwright test --project=browser",
+    "test:browser": "npm run site && node scripts/build.ts --test && playwright test --project=browser",
     "test": "npm run check && npm run test:unit && npm run test:browser"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@fontsource-variable/archivo": "6.0.2",
     "@playwright/test": "1.66.1",
     "@types/chrome": "0.3.10",
     "@types/node": "26.6.12",

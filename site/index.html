@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Element Snitch: exact bug reports for anything that looks off</title>
+    <meta
+      name="description"
+      content="A Chrome extension for testers. Click an element and copy its real size, colours and spacing, what they should be, and how far off they are."
+    />
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to the content</a>
+    <header class="intro">
+      <div class="top">
+        <a class="logo" href="./"><img src="icon.png" alt="" width="36" height="36" />Element Snitch</a>
+        <nav aria-label="Main">
+          <a href="#questions">What it answers</a>
+          <a href="#use">How to use it</a>
+          <a href="#install">Install</a>
+          <a href="https://github.com/kostyrko/Element-Snich">GitHub</a>
+        </nav>
+      </div>
+      <div class="hero" id="content" tabindex="-1">
+        <h1>“Looks off” isn’t a bug report</h1>
+        <p class="lead">
+          Element Snitch is a Chrome extension for testers. Click anything on a web page and copy a
+          report with its real size, colours and spacing, what they should be, and how far off they
+          are.
+        </p>
+        <p class="actions">
+          <a class="button" href="#install">Install it in Chrome</a>
+          <a href="#try">Try it on this page first</a>
+        </p>
+      </div>
+    </header>
+
+    <main>
+      <section class="try" id="try" aria-labelledby="try-title">
+        <div class="task">
+          <h2 id="try-title">Three things are wrong here. Find them.</h2>
+          <p>
+            This is the real tool. Only screenshots need the installed extension. <span class="narrow-only">In a small window the panel covers these steps, so read a step first. A computer works best.</span>
+          </p>
+          <p><button class="button" type="submit" data-start>Start Element Snitch</button></p>
+          <p class="message" role="status" data-message></p>
+          <ol>
+            <li>
+              <strong>One button doesn’t match the others.</strong>
+              Click the last <em>Add</em> button, then choose <em>Similar</em>.
+            </li>
+            <li>
+              <strong>One line is hard to read.</strong>
+              Choose <em>Pick again</em>, click “Free cancellation”, then choose
+              <em>Accessibility</em>.
+            </li>
+            <li>
+              <strong>The title should be 20 px.</strong>
+              Choose <em>Pick again</em>, click “Harbour tours”, then choose <em>Expect</em> next to <em>Font size</em> and type 20.
+              Then choose <em>Copy report</em>.
+            </li>
+          </ol>
+          <p>
+            Now play the developer: close the tool and choose <em>Fix the page</em>. Start it again,
+            choose <em>Retest</em> and paste your report. It should pass.
+          </p>
+          <p><button class="button second" type="submit" data-fix>Fix the page</button></p>
+        </div>
+        <!-- The mistakes are on purpose, and tests/browser/site.spec.ts checks them. The page's
+             own buttons have another type, so that Similar doesn't compare them with these. -->
+        <div class="sample" data-sample>
+          <h3>Harbour tours</h3>
+          <p class="terms">Free cancellation until 6 pm</p>
+          <ul>
+            <li><span>Morning tour<small>€18</small></span><button type="button">Add</button></li>
+            <li><span>Lunch cruise<small>€34</small></span><button type="button">Add</button></li>
+            <li><span>Seal watching<small>€27</small></span><button type="button">Add</button></li>
+            <li><span>Sunset tour<small>€22</small></span><button type="button">Add</button></li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="questions" aria-labelledby="questions-title">
+        <h2 id="questions-title">Questions it answers</h2>
+        <dl class="questions">
+          <div>
+            <dt>How far off is it?</dt>
+            <dd>
+              Type what the design says, such as <code>20</code>, <code>#fff</code> or
+              <code>bold</code>. The report says “2 px smaller than expected”, so nobody has to
+              guess or measure again.
+            </dd>
+          </div>
+          <div>
+            <dt>There is no design. Is it wrong?</dt>
+            <dd>
+              <strong>Similar</strong> compares the element with the others of its kind on the page
+              and marks the ones that don’t match.
+            </dd>
+          </div>
+          <div>
+            <dt>Can people read it and press it?</dt>
+            <dd>
+              <strong>Accessibility</strong> checks contrast, missing names, target size and more on
+              the element you picked. Some problems still need a person, and it says so.
+            </dd>
+          </div>
+          <div>
+            <dt>Does it only go wrong when you use it?</dt>
+            <dd>
+              <strong>States</strong> records how the element looks normally, on hover, with keyboard
+              focus, while pressed and when disabled, and lists what changes.
+            </dd>
+          </div>
+          <div>
+            <dt>Is it really fixed?</dt>
+            <dd>
+              <strong>Retest</strong> reads the report you copied, finds the elements again and shows
+              Pass or Fail for each value.
+            </dd>
+          </div>
+          <div>
+            <dt>What did we find today?</dt>
+            <dd>
+              <strong>Session</strong> collects findings while you move from page to page, for example
+              in a bug bash. Copy them all as one report.
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section id="use" aria-labelledby="use-title">
+        <h2 id="use-title">How to use it</h2>
+        <div class="split">
+          <ol class="steps">
+            <li>
+              <h3>Click the icon, then the element</h3>
+              <p>
+                You see its size and colours as you point. The click that picks it normally doesn’t reach the page, so picking a link doesn’t open it.
+              </p>
+            </li>
+            <li>
+              <h3>Say what it should be</h3>
+              <p>
+                Choose <em>Expect</em> next to a value, or write it in your own words. Run a check if
+                you aren’t sure what’s wrong.
+              </p>
+            </li>
+            <li>
+              <h3>Copy the report</h3>
+              <p>
+                Paste it in a ticket as Markdown, or take a prompt for an AI assistant, or JSON. To
+                collect several first, choose <em>Add to session</em>.
+              </p>
+            </li>
+            <li>
+              <h3>Retest the fix</h3>
+              <p>Paste the report in <em>Retest</em> and see what passes.</p>
+            </li>
+          </ol>
+          <picture>
+            <source srcset="images/similar-dark.png" media="(prefers-color-scheme: dark)" />
+            <img
+              src="images/similar-light.png"
+              width="390"
+              height="{{similar-height}}"
+              alt="The panel for a picked button. The Similar check says that 3 of 4 buttons are 40px high and this one is 36px."
+              loading="lazy"
+            />
+          </picture>
+        </div>
+      </section>
+
+      <section class="split" aria-labelledby="report-title">
+        <div>
+          <h2 id="report-title">What the developer gets</h2>
+          <p>
+            Facts instead of an opinion: what it is, what it should be and the difference. No more
+            “which button?” and “what size was it for you?”.
+          </p>
+          <p>
+            The full report also has the spacing, the borders, the window size and the element’s place
+            on the page.
+          </p>
+        </div>
+        <pre>
+## 1. button: height 4 px smaller than expected
+
+- Element: `button`
+- Size: 69.03 × 36 CSS px
+- Viewport: 1280 × 690 CSS px
+
+| Property | Measured | Expected | Result |
+| --- | --- | --- | --- |
+| height | 36px | 40px | 4 px smaller than expected |
+
+### Similar elements
+
+- Compared with 3 other visible button elements like it on this page.
+- height: 3 of 4 have 40px, this one has 36px.</pre>
+      </section>
+
+      <section class="split" aria-labelledby="retest-title">
+        <div>
+          <h2 id="retest-title">The report is also the test</h2>
+          <p>
+            Paste the ticket back in when the developer says it’s done. Element Snitch looks for the
+            same elements and measures them again. You don’t have to remember what you clicked or
+            what the value was.
+          </p>
+          <p>
+            It finds an element by its test ID or its place on the page, and marks what it measured, so you can see that it’s the right one. If it finds nothing, it asks you to click the element.
+          </p>
+        </div>
+        <picture>
+          <source srcset="images/retest-dark.png" media="(prefers-color-scheme: dark)" />
+          <img
+            src="images/retest-light.png"
+            width="390"
+            height="{{retest-height}}"
+            alt="The Retest panel. The button height passes, and the title’s font size fails: it was 18px, now it is 18px, and 20px is expected."
+            loading="lazy"
+          />
+        </picture>
+      </section>
+
+      <section aria-labelledby="privacy-title">
+        <h2 id="privacy-title">It only tells on elements</h2>
+        <ul class="facts">
+          <li><strong>No account and no server.</strong> Everything happens on your computer.</li>
+          <li>
+            <strong>Private by default.</strong> A report has no page text, form values or addresses
+            unless you add them, and you can read it before you copy.
+          </li>
+          <li>
+            <strong>Asleep until you click.</strong> It can read a page only after you click its icon
+            there.
+          </li>
+        </ul>
+      </section>
+
+      <section class="install" id="install" aria-labelledby="install-title">
+        <h2 id="install-title">Install it in Chrome</h2>
+        <p>
+          It isn’t in the Chrome Web Store yet, so you add it by hand. It takes a minute or two. You
+          need Chrome 128 or newer on a computer.
+        </p>
+        <ol>
+          <li>
+            <a class="button" href="element-snitch.zip" download>Download the extension</a>
+          </li>
+          <li>Unzip the file. Keep the <code>element-snitch</code> folder, because Chrome runs it from there.</li>
+          <li>
+            Type <code>chrome://extensions</code> in the address bar and press Enter. Turn on
+            <strong>Developer mode</strong> in the top right corner.
+          </li>
+          <li>Choose <strong>Load unpacked</strong> and select the <code>element-snitch</code> folder. On Windows it can be inside another folder with the same name. Select the inner one.</li>
+          <li>
+            Click the puzzle piece next to the address bar and pin Element Snitch. Open any website
+            and click the whistle.
+          </li>
+        </ol>
+        <p>
+          To update it, download it again, replace the folder and press the reload arrow on
+          <code>chrome://extensions</code>.
+        </p>
+        <details>
+          <summary>Where it doesn’t work</summary>
+          <p>
+            Chrome doesn’t let extensions run on its own pages or in the Chrome Web Store. Elements
+            inside embedded frames can’t be picked, only the frame itself. The panel tells you when
+            that happens.
+          </p>
+        </details>
+      </section>
+    </main>
+
+    <footer>
+      <p>The code is on <a href="https://github.com/kostyrko/Element-Snich">GitHub</a>.</p>
+      <p><a href="https://github.com/kostyrko/Element-Snich/issues">Report a problem</a></p>
+    </footer>
+  </body>
+</html>

@@ -1,6 +1,13 @@
 {
   "files": {
-    "includes": ["**", "!!**/dist", "!!**/dist-test", "!!**/test-results", "!!**/playwright-report"]
+    "includes": [
+      "**",
+      "!!**/dist",
+      "!!**/dist-test",
+      "!!**/_site",
+      "!!**/test-results",
+      "!!**/playwright-report"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

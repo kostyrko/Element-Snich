@@ -4,9 +4,11 @@ Point at an element on a web page, click it, and copy its measurements as a bug 
 
 Element Snitch is a Chrome extension for manual testers. It works locally, with no account and no AI service. It copies the report as Markdown, JSON or a prompt for an AI assistant.
 
+[Website](https://kostyrko.github.io/Element-Snich/), with an example you can try without installing anything.
+
 ## Install
 
-You need [Node.js](https://nodejs.org) 26 or newer and Chrome 128 or newer. In this folder, run:
+The easiest way is the download on the [website](https://kostyrko.github.io/Element-Snich/#install). To build it yourself, you need [Node.js](https://nodejs.org) 26 or newer and Chrome 128 or newer. In this folder, run:
 
 ```bash
 npm install
@@ -80,6 +82,7 @@ A screenshot is copied or saved separately. It is never part of the text or the 
 | Command                | What it does                                                                             |
 | ---------------------- | ---------------------------------------------------------------------------------------- |
 | `npm run build`        | Builds the extension into `dist`                                                         |
+| `npm run site`         | Builds the website into `_site`, with the extension as a download                        |
 | `npm test`             | Runs every check below                                                                   |
 | `npm run check`        | Checks types, formatting and lint rules                                                  |
 | `npm run test:unit`    | Tests the report texts and comparisons                                                   |
@@ -100,12 +103,16 @@ A screenshot is copied or saved separately. It is never part of the text or the 
 | `src/page/retest.ts`, `retest-run.ts`                  | Reads earlier reports, and compares them with the page                                  |
 | `src/page/similar.ts`, `accessibility.ts`, `states.ts` | The three checks                                                                        |
 | `src/page/session.ts`                                  | Keeps findings in the extension's storage                                               |
+| `src/page/logo.ts`                                     | The logo, for the panel and the icons                                                   |
 | `src/page/dom.ts`                                      | Questions about the page: parents, dialogs, frames, test IDs                            |
+| `site/`, `scripts/site.ts`                             | The website, with the real inspector as its example                                     |
 | `tests/control-page/`                                  | A page whose correct numbers are set in its own CSS                                     |
 
 [axe-core](https://github.com/dequelabs/axe-core) is under the Mozilla Public License 2.0. The build puts its licence next to it.
 
-The product name people see is set in `public/manifest.json`. `node scripts/icons.ts` draws the icons.
+The product name people see is set in `public/manifest.json`. `node scripts/icons.ts` draws the icons, and `scripts/pictures.ts` takes the website's pictures.
+
+Every push to `main` publishes the website, with the current extension as its download. GitHub Pages must be set to **GitHub Actions** in the repository's settings.
 
 ### How the tests click the icon
 

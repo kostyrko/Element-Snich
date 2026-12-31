@@ -210,7 +210,7 @@ test("retest keeps the report's numbers and doesn't judge findings from another 
   await expect(pickView.locator(".status")).toContainText("Copied 2 findings");
   const report = await readClipboard(inspector);
   await startRetest(inspector, report);
-  await expect(pickView.locator("li:visible")).toContainText("2. Check by eye: Too pale");
+  await expect(pickView.locator("li:visible")).toContainText("2. Check by eye Too pale");
   await expect(pickView.locator("li:visible")).toContainText("Should be darker");
   await expect(pickView).toContainText("Skipped, because nothing was expected: 1");
   await expect(host.locator(".mark")).toHaveText("2");
@@ -245,7 +245,7 @@ test("retest never says Pass for words, hidden elements or hover values", async 
   const withNote = await write(inspector, "#odd", ["Font size", "16"], "The icon must be red");
   await inspector.button("Pick again").click();
   await startRetest(inspector, withNote);
-  await expect(result).toContainText("1. Check by eye: The icon must be red");
+  await expect(result).toContainText("1. Check by eye The icon must be red");
   await expect(result).toContainText("expected 16px. Pass");
   await press(inspector, /^Retest$/);
 
@@ -259,7 +259,7 @@ test("retest never says Pass for words, hidden elements or hover values", async 
   const onHover = await inspector.copyReport();
   await inspector.button("Pick again").click();
   await startRetest(inspector, onHover);
-  await expect(result).toContainText("1. Check by eye: button");
+  await expect(result).toContainText("1. Check by eye button");
   await expect(result).toContainText("The report has values from when the pointer was over");
 
   await page.locator("#odd").evaluate((element) => {

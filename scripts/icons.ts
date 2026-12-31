@@ -1,20 +1,32 @@
-// Draws public/icons. Run it again after changing the picture: node scripts/icons.ts
+// Draws the icons. Run it again after changing src/page/logo.ts: node scripts/icons.ts
 import { resolve } from "node:path";
 import { chromium } from "@playwright/test";
+import { LOGO, SMALL_LOGO } from "../src/page/logo.ts";
 
-const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="100%" height="100%">
-  <rect width="32" height="32" rx="7" fill="#0f172a"/>
-  <path d="M6 11V6h5M21 6h5v5M26 21v5h-5M11 26H6v-5" fill="none" stroke="#7dd3fc" stroke-width="3"/>
-  <circle cx="16" cy="16" r="4.5" fill="#fbbf24"/>
-</svg>`;
+const draw = (shapes: typeof LOGO, edge = "") =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+    ${shapes.map(([shape, colour]) => `<path d="${shape}" fill="${colour}"/>`).join("")}${edge}
+  </svg>`;
+// Keeps the dark tile visible on a dark toolbar.
+const edge = (width: number) =>
+  `<rect x="${width / 2}" y="${width / 2}" width="${32 - width}" height="${32 - width}"
+    rx="${7 - width / 2}" fill="none" stroke="#9aa0a6" stroke-width="${width}"/>`;
+
+const icons = [
+  { file: "public/icons/16.png", size: 16, svg: draw(SMALL_LOGO, edge(2)) },
+  { file: "public/icons/32.png", size: 32, svg: draw(LOGO, edge(1.5)) },
+  { file: "public/icons/48.png", size: 48, svg: draw(LOGO, edge(1.5)) },
+  // The Chrome Web Store asks for 96 px of artwork inside 128 px, and a glow instead of an edge.
+  { file: "public/icons/128.png", size: 128, svg: draw(LOGO), margin: 16 },
+  { file: "site/icon.png", size: 128, svg: draw(LOGO, edge(1.5)) },
+];
 
 const browser = await chromium.launch();
-for (const size of [16, 32, 48, 128]) {
+for (const { file, size, svg, margin = 0 } of icons) {
   const page = await browser.newPage({ viewport: { width: size, height: size } });
-  await page.setContent(`<style>body { margin: 0 } svg { display: block }</style>${ICON}`);
-  await page.screenshot({
-    path: resolve(import.meta.dirname, `../public/icons/${size}.png`),
-    omitBackground: true,
-  });
+  const glow = margin ? "drop-shadow(0 0 2px rgb(255 255 255 / 65%))" : "none";
+  await page.setContent(`<style>body { margin: ${margin}px }
+    svg { display: block; width: ${size - 2 * margin}px; filter: ${glow} }</style>${svg}`);
+  await page.screenshot({ path: resolve(import.meta.dirname, "..", file), omitBackground: true });
 }
 await browser.close();

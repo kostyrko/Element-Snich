@@ -1,7 +1,8 @@
 import { copyText } from "./clipboard.ts";
-import { create } from "./elements.ts";
+import { create, createPicture } from "./elements.ts";
 import { readExpected } from "./expected.ts";
 import type { Step } from "./locator.ts";
+import { LOGO } from "./logo.ts";
 import {
   type Check,
   compare,
@@ -9,6 +10,7 @@ import {
   FORMATS,
   type Format,
   line,
+  passes,
   type Report,
   sizeOf,
   withAlpha,
@@ -95,6 +97,18 @@ export interface Selection {
   hasChild: boolean;
 }
 
+function createSwatch(colour: string) {
+  const swatch = create("span", "swatch");
+  swatch.style.background = colour;
+  return swatch;
+}
+
+/** The value in words, with a swatch in front of a single colour. */
+function describeValue(name: ValueName, value: string) {
+  const isColour = name.endsWith("color") && CSS.supports("color", value);
+  return [...(isColour ? [createSwatch(value)] : []), withAlpha(value)];
+}
+
 /** The view is built once and then updated, so the tester keeps focus and typed text. */
 export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActions) {
   let selection: Selection | undefined;
@@ -127,7 +141,7 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     "row",
     create("span", "label", "On screen"),
     colour,
-    ui.button("Pick from screen", actions.pickColour, "button wide"),
+    ui.button("Pick from screen", actions.pickColour, "wide quiet"),
   );
   // Chrome only offers it on secure pages.
   colourRow.hidden = !("EyeDropper" in globalThis);
@@ -159,14 +173,16 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     create(
       "header",
       "header",
+      createPicture("logo", 32, LOGO),
       name,
       ui.button("Pick again", actions.pickAgain),
-      ui.button("Close", actions.close),
+      move.button,
+      ui.iconButton("close", "Close", actions.close),
     ),
     create(
       "div",
       "body",
-      create("div", "buttons", parent, child, refresh, move.button),
+      create("div", "buttons", parent, child, refresh),
       create("label", "note-label", "Expected result", note),
       create(
         "section",
@@ -193,10 +209,11 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     create(
       "footer",
       "footer",
+      // Above the buttons, so that they stay where they are when a message appears.
+      status,
       format,
       ui.button("Add to session", actions.addToSession),
-      ui.button("Copy report", copyReport, "button primary"),
-      status,
+      ui.button("Copy report", copyReport, "primary"),
     ),
     probe,
   );
@@ -205,7 +222,7 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
 
   const recordingButtons = [
     ui.button("Show focus", actions.showFocus),
-    ui.button("Finish", actions.finishStates, "button primary"),
+    ui.button("Finish", actions.finishStates, "primary"),
   ];
 
   function createCheck(checkName: CheckName) {
@@ -283,16 +300,19 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     const expectation = create("div", "expectation", create("span", "", "Expected"), input, result);
     expectation.hidden = true;
 
-    const copy = ui.button("Copy", async () => {
+    const copy = ui.iconButton("copy", `Copy ${label.toLowerCase()}`, async () => {
       const copied = await copyText(selection?.snapshot.values[key] ?? "", root);
       if (!copied) document.getSelection()?.selectAllChildren(value);
       say(copied ? `Copied ${label.toLowerCase()}` : "Couldn't copy. The value is selected.");
     });
-    copy.ariaLabel = `Copy ${label.toLowerCase()}`;
-    const expect = ui.button("Expect", () => {
-      setExpected(key, expectation.hidden ? "" : undefined);
-      if (!expectation.hidden) input.focus();
-    });
+    const expect = ui.button(
+      "Expect",
+      () => {
+        setExpected(key, expectation.hidden ? "" : undefined);
+        if (!expectation.hidden) input.focus();
+      },
+      "quiet",
+    );
     expect.ariaLabel = `Expect ${label.toLowerCase()}`;
     expect.ariaExpanded = "false";
 
@@ -333,7 +353,9 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       if (typed) selection.typed.set(key, typed);
       else selection.typed.delete(key);
       const expectation = typed ? read(key, typed, selection) : undefined;
-      result.textContent = expectation ? explain(selection.snapshot.values[key], expectation) : "";
+      const measured = selection.snapshot.values[key];
+      result.classList.toggle("good", passes(compare(measured, expectation?.value)));
+      result.textContent = expectation ? explain(measured, expectation) : "";
     }
     const current = toReport();
     if (current) report.value = FORMATS[format.value as Format]([current]);
@@ -396,7 +418,7 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     const isNewSnapshot = selection?.snapshot !== next.snapshot;
     selection = next;
     const { snapshot } = next;
-    name.textContent = `${snapshot.element}  ${sizeOf(snapshot)}`;
+    name.replaceChildren(`${snapshot.element} `, create("span", "size", sizeOf(snapshot)));
     notice.textContent = next.notice;
     notice.hidden = next.notice === "";
     parent.ariaDisabled = String(next.lost || !next.hasParent);
@@ -421,7 +443,7 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     testId.element.hidden = next.testId === undefined;
     testId.label.textContent = `Include test ID "${next.testId}"`;
     for (const [key, valueRow] of rows) {
-      valueRow.value.textContent = withAlpha(snapshot.values[key]);
+      valueRow.value.replaceChildren(...describeValue(key, snapshot.values[key]));
       valueRow.input.value = next.typed.get(key) ?? "";
       valueRow.expectation.hidden = valueRow.input.value === "";
       valueRow.expect.ariaExpanded = String(!valueRow.expectation.hidden);
@@ -507,7 +529,7 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
 
     showColour(value: string) {
       screenColour = value;
-      colour.textContent = value;
+      colour.replaceChildren(createSwatch(value), value);
       update();
     },
 
