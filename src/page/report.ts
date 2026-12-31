@@ -18,6 +18,8 @@ export interface Report {
   note: string;
   /** Results of the checks that the tester ran and chose to include. */
   checks: Check[];
+  /** Values that changed when the pointer left the element. */
+  hoverValues?: ValueName[];
   /** Only when it is unique and the tester agreed to include it. */
   testId?: string;
   /** The element's text or field value, only when the tester agreed to include it. */
@@ -173,7 +175,15 @@ export function comparisons({ snapshot, expected }: Report) {
   });
 }
 
-function toRetestItem({ snapshot, expected, note, testId, locator }: Report): RetestItem {
+function toRetestItem({
+  snapshot,
+  expected,
+  note,
+  testId,
+  locator,
+  address,
+  hoverValues,
+}: Report): RetestItem {
   const { width, height } = snapshot.viewport;
   const names = Object.keys(expected) as ValueName[];
   return {
@@ -185,6 +195,8 @@ function toRetestItem({ snapshot, expected, note, testId, locator }: Report): Re
     note,
     expected,
     before: Object.fromEntries(names.map((name) => [name, snapshot.values[name]])),
+    ...(address === undefined ? {} : { address }),
+    ...(hoverValues?.length ? { hoverValues } : {}),
   };
 }
 

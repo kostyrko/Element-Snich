@@ -9,7 +9,7 @@ import {
   summarize,
 } from "./retest-run.ts";
 import type { Finding, Session } from "./session.ts";
-import { createCheckbox, createSelect, type Ui } from "./ui.ts";
+import { createCheckbox, createMoveButton, createSelect, type Ui } from "./ui.ts";
 
 const HINT = "Click an element. Esc closes.";
 
@@ -30,11 +30,18 @@ export interface PickActions {
 type Part = "session" | "retest" | undefined;
 
 /** A small bar while the tester is picking. The session and the retest open on request. */
-export function createPickView(ui: Ui, root: ShadowRoot, address: string, actions: PickActions) {
+export function createPickView(
+  ui: Ui,
+  root: ShadowRoot,
+  readAddress: () => string,
+  actions: PickActions,
+) {
   let findings: Finding[] = [];
   let results: RetestResult[] = [];
+  let skipped = 0;
   let removed: Finding | undefined;
-  let editing = "";
+  /** The finding that is open for editing, with the text typed so far. */
+  let draft: { id: string; note: string } | undefined;
   let part: Part;
   let isClearing = false;
 
@@ -43,23 +50,28 @@ export function createPickView(ui: Ui, root: ShadowRoot, address: string, action
     open(part === "session" ? undefined : "session"),
   );
   const retestButton = ui.button("Retest", () => open(part === "retest" ? undefined : "retest"));
-  const move = ui.button("Move left", () => {
-    const toLeft = element.dataset.side !== "left";
-    element.dataset.side = toLeft ? "left" : "right";
-    move.textContent = toLeft ? "Move right" : "Move left";
-  });
+  const move = createMoveButton(ui, () => element);
 
   const sessionName = create("input", "field");
   sessionName.autocomplete = "off";
   const started = create("p", "hint");
-  const includeAddress = createCheckbox(`Include page addresses, without parameters: ${address}`);
+  const includeAddress = createCheckbox();
   const list = create("ol", "findings");
   const undo = ui.button("Undo remove", () => {
     if (removed) actions.saveFinding(removed);
     removed = undefined;
+    sessionButton.focus();
+    say("Finding brought back");
   });
-  const clear = ui.button("Clear session", () => {
-    if (isClearing) actions.clearSession();
+  const clear = ui.button("Clear session", (clickCount) => {
+    // The second click of a double click must not confirm.
+    if (isClearing && clickCount > 1) return;
+    if (isClearing) {
+      actions.clearSession();
+      draft = undefined;
+      sessionButton.focus();
+      say("Session cleared");
+    }
     isClearing = !isClearing;
     render();
   });
@@ -77,7 +89,11 @@ export function createPickView(ui: Ui, root: ShadowRoot, address: string, action
     "Copy session",
     async () => {
       const text = FORMATS[format.value as Format](
-        findings.map(({ report }) => report),
+        findings.map(({ report }) => {
+          if (includeAddress.input.checked) return report;
+          const { address: _, ...withoutAddress } = report;
+          return withoutAddress;
+        }),
         sessionName.value.trim() || "Test session",
       );
       await copy(text, `Copied ${count(findings.length)} as ${format.value}`);
@@ -97,7 +113,7 @@ export function createPickView(ui: Ui, root: ShadowRoot, address: string, action
     ui.button("Check again", actions.retestAgain),
     ui.button(
       "Copy retest result",
-      () => copy(retestToMarkdown(results), "Copied the retest result"),
+      () => copy(retestToMarkdown(results, skipped), "Copied the retest result"),
       "button primary",
     ),
   );
@@ -121,7 +137,12 @@ export function createPickView(ui: Ui, root: ShadowRoot, address: string, action
     "section",
     "panel pick-view",
     create("header", "header", hint, ui.button("Close", actions.close)),
-    create("div", "bar", create("div", "buttons", sessionButton, retestButton, move), status),
+    create(
+      "div",
+      "bar",
+      create("div", "buttons", sessionButton, retestButton, move.button),
+      status,
+    ),
     sessionBody,
     sessionFooter,
     retestBody,
@@ -150,46 +171,60 @@ export function createPickView(ui: Ui, root: ShadowRoot, address: string, action
       ? `${count(findings.length)}, started ${first.report.time}`
       : "No findings yet. Pick an element and choose Add to session.";
     undo.hidden = !removed;
+    // The address can change while the page stays open.
+    includeAddress.label.textContent = `Save the page address with new findings, and copy it. Without parameters: ${readAddress()}`;
     clear.hidden = findings.length === 0;
     clear.textContent = isClearing ? `Really clear ${count(findings.length)}?` : "Clear session";
     list.replaceChildren(...findings.map(createFinding));
   }
 
-  function createFinding(finding: Finding) {
+  function createFinding(finding: Finding, index: number) {
     const { report, id } = finding;
     const differences = comparisons(report).map(({ name, result }) => `${name}: ${result}`);
     const facts = [`${elementName(report)}, ${sizeOf(report.snapshot)}`, ...differences];
     const item = create("li", "", create("strong", "", titleOf(report)));
     item.append(create("p", "hint", facts.join(". ")));
-    if (report.address) item.append(create("p", "hint", report.address));
-    if (editing === id) {
+    if (report.address && includeAddress.input.checked)
+      item.append(create("p", "hint", report.address));
+    if (draft?.id === id) {
       const field = create("textarea", "field note");
       field.ariaLabel = "Expected result";
-      field.value = report.note;
+      field.value = draft.note;
       const save = ui.button("Save", () => {
-        editing = "";
-        actions.saveFinding({ id, report: { ...report, note: field.value.trim() } });
+        const note = field.value.trim();
+        draft = undefined;
+        actions.saveFinding({ id, report: { ...report, note } });
+        render();
+        list.children[index]?.querySelector("button")?.focus();
+        say("Finding saved");
       });
       item.append(field, save);
       return item;
     }
     const edit = ui.button("Edit", () => {
-      editing = id;
+      draft = { id, note: report.note };
       render();
       list.querySelector("textarea")?.focus();
     });
-    const remove = ui.button("Remove", () => {
+    edit.ariaLabel = `Edit finding ${index + 1}`;
+    const remove = ui.button("Remove", (clickCount) => {
+      // The next finding moves into this place, so a double click would remove that one too.
+      if (clickCount > 1) return;
       removed = finding;
       actions.removeFinding(finding);
+      undo.hidden = false;
+      undo.focus();
+      say("Finding removed");
     });
+    remove.ariaLabel = `Remove finding ${index + 1}`;
     item.append(create("div", "buttons", edit, remove));
     return item;
   }
 
-  function renderResults(windowWarning: string) {
-    warning.textContent = windowWarning;
-    warning.hidden = windowWarning === "";
-    summary.textContent = summarize(results);
+  function renderResults(warningText: string) {
+    warning.textContent = warningText;
+    warning.hidden = warningText === "";
+    summary.textContent = summarize(results, skipped);
     resultButtons.hidden = results.length === 0;
     const sorted = [...results].sort(
       (a, b) => OUTCOMES.indexOf(a.outcome) - OUTCOMES.indexOf(b.outcome),
@@ -198,7 +233,13 @@ export function createPickView(ui: Ui, root: ShadowRoot, address: string, action
   }
 
   function createResult(result: RetestResult) {
-    const { element: found, outcome, values, remarks, number } = result;
+    const {
+      element: found,
+      outcome,
+      values,
+      remarks,
+      item: { number },
+    } = result;
     const item = create(
       "li",
       "",
@@ -214,16 +255,13 @@ export function createPickView(ui: Ui, root: ShadowRoot, address: string, action
     );
     // Numbers in the list would follow the order here, not the report's.
     item.className = "unnumbered";
-    item.append(
-      create(
-        "div",
-        "buttons",
-        ...(found ? [ui.button("Show", () => actions.showOnPage(found))] : []),
-        ui.button(found ? "Wrong element? Pick it" : "Pick it", () =>
-          actions.pickForRetest(result),
-        ),
-      ),
+    const pick = ui.button(found ? "Wrong element? Pick it" : "Pick it", () =>
+      actions.pickForRetest(result),
     );
+    pick.ariaLabel = `${pick.textContent}, finding ${number}`;
+    const show = found && ui.button("Show", () => actions.showOnPage(found));
+    if (show) show.ariaLabel = `Show finding ${number}`;
+    item.append(create("div", "buttons", ...(show ? [show] : []), pick));
     return item;
   }
 
@@ -244,9 +282,20 @@ export function createPickView(ui: Ui, root: ShadowRoot, address: string, action
     /** Says what the next click is for. */
     setHint(text = HINT) {
       hint.textContent = text;
+      if (text !== HINT) ui.announce(text);
     },
 
+    focus: () => sessionButton.focus({ preventScroll: true }),
+    hasUnsavedText: () =>
+      findings.some(({ id, report }) => id === draft?.id && report.note !== draft.note),
+
     onInput() {
+      const field = root.activeElement;
+      if (draft && field instanceof HTMLTextAreaElement && list.contains(field)) {
+        draft.note = field.value;
+        return;
+      }
+      if (field !== sessionName && field !== includeAddress.input) return;
       actions.saveSession({
         name: sessionName.value.trim(),
         includeAddress: includeAddress.input.checked,
@@ -257,15 +306,24 @@ export function createPickView(ui: Ui, root: ShadowRoot, address: string, action
       findings = next;
       if (root.activeElement !== sessionName) sessionName.value = session.name;
       includeAddress.input.checked = session.includeAddress;
-      // Leave a finding alone while the tester edits it.
-      if (editing && root.activeElement?.closest("li")) return;
+      const field = root.activeElement as HTMLTextAreaElement | HTMLButtonElement | null;
+      const label = list.contains(field) ? field?.ariaLabel : undefined;
       render();
+      // The list was made again, so give focus back to the same thing in it.
+      const same = [...list.querySelectorAll<HTMLElement>("textarea, button")].find(
+        ({ ariaLabel }) => label && ariaLabel === label,
+      );
+      same?.focus();
+      if (same instanceof HTMLTextAreaElement && field instanceof HTMLTextAreaElement) {
+        same.setSelectionRange(field.selectionStart, field.selectionEnd);
+      }
     },
 
-    showResults(next: RetestResult[], windowWarning: string) {
+    showResults(next: RetestResult[], nextSkipped: number, warningText: string) {
       results = next;
-      renderResults(windowWarning);
-      say("", summarize(results));
+      skipped = nextSkipped;
+      renderResults(warningText);
+      ui.announce(summarize(results, skipped));
     },
   };
 }

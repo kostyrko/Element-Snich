@@ -13,8 +13,8 @@ import { locate } from "./locator.ts";
 import { createOverlay } from "./overlay.ts";
 import { createPickView } from "./pick-view.ts";
 import { sizeOf } from "./report.ts";
-import { type RetestItem, readRetestItems } from "./retest.ts";
-import { findAgain, type RetestResult, retest, windowWarning } from "./retest-run.ts";
+import { type NumberedItem, readRetestItems } from "./retest.ts";
+import { findAgain, type RetestResult, retest, retestWarning } from "./retest-run.ts";
 import { nextFrame, takeScreenshot, toBlob } from "./screenshot.ts";
 import {
   addFinding,
@@ -26,7 +26,7 @@ import {
   saveSession,
 } from "./session.ts";
 import { compareWithSimilar } from "./similar.ts";
-import { settle, takeSnapshot, type ValueName } from "./snapshot.ts";
+import { type Snapshot, settle, takeSnapshot, VALUE_NAMES, type ValueName } from "./snapshot.ts";
 import { createStateRecorder, type StateRecorder } from "./states.ts";
 import { createUi } from "./ui.ts";
 
@@ -66,7 +66,9 @@ const CHANGED =
   "The page has changed since you picked this element, or it looks different without the pointer " +
   "over it. Choose Refresh values to measure it again.";
 const PANEL_SPACE = 412;
-const CHECK_EVERY_MS = 500;
+const CHECK_EVERY_MS = 200;
+// Kept from the page while states are recorded, along with presses.
+const RECORDING_EVENTS = ["dblclick", "auxclick", "contextmenu", "keydown", "keypress", "keyup"];
 
 /** Opens the inspector and returns a function that removes every trace of it. */
 export function openPicker(onClose: () => void): () => void {
@@ -76,8 +78,17 @@ export function openPicker(onClose: () => void): () => void {
   let checkedAt = 0;
   let frame = 0;
   let isPickingColour = false;
-  let retestItems: RetestItem[] = [];
-  let retestElements: (Element | undefined)[] = [];
+  let hasWarnedBeforeClosing = false;
+  /** Done when the picked element is measured without the press that picked it. */
+  let released = Promise.resolve();
+  let outliers: Element[] = [];
+  // Grows when a check starts or is closed, so that a late result can be ignored.
+  let checkRun = 0;
+  let retestRun = 0;
+  let retestItems: NumberedItem[] = [];
+  let retestSkipped = 0;
+  /** Elements that the tester picked for a finding, by its number. */
+  let retestPicks = new Map<number, Element>();
   let retestResults: RetestResult[] = [];
   const typedFor = new WeakMap<Element, Map<ValueName, string>>();
   const listeners = new AbortController();
@@ -94,12 +105,13 @@ export function openPicker(onClose: () => void): () => void {
     addToSession,
     check,
     closeCheck,
+    reopenCheck,
     showFocus,
     finishStates,
     pickColour,
     screenshot,
   });
-  const pickView = createPickView(ui, root, currentAddress(), {
+  const pickView = createPickView(ui, root, currentAddress, {
     close,
     saveSession: (session) => store(saveSession(session)),
     saveFinding: (finding) => store(saveFinding(finding)),
@@ -140,15 +152,16 @@ export function openPicker(onClose: () => void): () => void {
 
     const { type } = event;
     if (type === "keydown") onKey(event as KeyboardEvent, isOurs);
-    else if (type === "input" && isOurs) onInput();
+    if (type === "input" && isOurs) onInput();
     else if (press && TOUCH_EVENTS.includes(type)) event.stopImmediatePropagation();
     else if (PRESS_EVENTS.includes(type)) {
       if (type === "pointerdown") endPress();
       // The panel can appear under the finger that picks an element. That tap isn't meant for it.
       if (!isKeyboardClick(event) && (press || !isOurs)) onPress(event as PointerEvent);
-      else if (type === "click" && isOurs && event.isTrusted) ui.click(origin);
-      else if (!isOurs) keepFromPageWhileRecording(event);
-    }
+      else if (type === "click" && isOurs && event.isTrusted) {
+        ui.click(origin, (event as MouseEvent).detail);
+      } else if (!isOurs) keepFromPageWhileRecording(event);
+    } else if (RECORDING_EVENTS.includes(type)) keepFromPageWhileRecording(event);
   }
 
   /**
@@ -165,6 +178,7 @@ export function openPicker(onClose: () => void): () => void {
   }
 
   function onInput() {
+    hasWarnedBeforeClosing = false;
     if (state.name === "picked") elementView.update();
     else pickView.onInput();
   }
@@ -179,7 +193,10 @@ export function openPicker(onClose: () => void): () => void {
   // The element is picked on pointerdown, because a disabled button never gets a click.
   // The rest of that one press is then kept from the page. Later presses work as usual.
   function onPress(event: PointerEvent) {
-    if (event.button !== 0 || !event.isTrusted) return;
+    if (event.button !== 0 || !event.isTrusted) {
+      keepFromPageWhileRecording(event);
+      return;
+    }
     if (event.type === "pointerdown" && state.name === "hover") {
       const target = targetOf(event);
       if (target) {
@@ -202,13 +219,28 @@ export function openPicker(onClose: () => void): () => void {
   }
 
   function endPress() {
+    const wasPressed = press !== undefined;
     press = undefined;
-    if (state.name === "picked") overlay.coverFrame(false);
+    if (state.name !== "picked") return;
+    overlay.coverFrame(false);
+    if (wasPressed) released = measureReleased(state);
+  }
+
+  /** The press that picked the element can change how it looks, so its values are read again. */
+  async function measureReleased({ target, selection: { snapshot } }: Picked) {
+    await settle(target);
+    if (state.name !== "picked" || state.selection.snapshot !== snapshot || isLost()) return;
+    const released = takeSnapshot(target);
+    // When the pointer has already left, the element can be on its way back to its normal look.
+    if (released.hovered !== snapshot.hovered || isSame(released, snapshot)) return;
+    state.selection = { ...state.selection, snapshot: released, notice: coverageNotice(target) };
+    elementView.show(state.selection);
   }
 
   /** The tester presses the element to see its pressed state. It must not send or delete anything. */
   function keepFromPageWhileRecording(event: Event) {
     if (state.name !== "picked" || !state.recorder) return;
+    if (event instanceof KeyboardEvent && event.key === "Tab") return;
     if (!event.composedPath().includes(state.target)) return;
     if (event.type !== "pointerdown") event.preventDefault();
     event.stopImmediatePropagation();
@@ -245,11 +277,13 @@ export function openPicker(onClose: () => void): () => void {
       return;
     }
     const field = root.activeElement;
-    if (isTextField(field) && field.value !== "") {
-      field.blur();
-      const isUnsaved = state.name === "picked" && elementView.hasUnsavedText();
-      const message = `Press Esc again to close.${isUnsaved ? " Your text will be lost." : ""}`;
-      (state.name === "picked" ? elementView : pickView).say(message);
+    const isTyping = isTextField(field) && field.value !== "";
+    const view = state.name === "picked" ? elementView : pickView;
+    const isUnsaved = view.hasUnsavedText();
+    if (isTyping || (isUnsaved && !hasWarnedBeforeClosing)) {
+      if (isTyping) field.blur();
+      hasWarnedBeforeClosing = true;
+      view.say(`Press Esc again to close.${isUnsaved ? " Your text will be lost." : ""}`);
       return;
     }
     keepEscapeFromPageUntilReleased();
@@ -265,11 +299,11 @@ export function openPicker(onClose: () => void): () => void {
     const { left, right } = target.getBoundingClientRect();
     const isUnderRight = right > innerWidth - PANEL_SPACE;
     elementView.element.dataset.side = isUnderRight && left > PANEL_SPACE ? "left" : "right";
+    const message = elementView.hasNote() ? "Expected result kept from the previous element" : "";
+    select(target, [], message);
     pickView.closeParts();
     pickView.element.hidden = true;
     elementView.element.hidden = false;
-    const message = elementView.hasNote() ? "Expected result kept from the previous element" : "";
-    select(target, [], message);
   }
 
   /** Measures an element and shows it in the panel. `children` is the way back down. */
@@ -284,11 +318,13 @@ export function openPicker(onClose: () => void): () => void {
       testId: uniqueTestId(target),
       text: textOf(target),
       notice: coverageNotice(target),
+      hoverValues: [],
       lost: false,
       hasParent: parentOf(target) !== undefined,
       hasChild: children.length > 0,
     };
     state = { name: "picked", target, children, selection };
+    hasWarnedBeforeClosing = false;
     overlay.drawOutline(target);
     elementView.show(selection);
     elementView.say(message, `${snapshot.element} picked, ${sizeOf(snapshot)}. ${message}`);
@@ -321,6 +357,8 @@ export function openPicker(onClose: () => void): () => void {
     pickView.element.hidden = false;
     pickView.setHint();
     pickView.say("");
+    pickView.focus();
+    elementView.clearCopiedNote();
   }
 
   // ---- Drawing
@@ -349,7 +387,11 @@ export function openPicker(onClose: () => void): () => void {
     if (isLost()) return;
     overlay.drawOutline(picked.target);
     if (picked.recorder) {
-      if (picked.recorder.update(now)) elementView.showRecording(picked.recorder.recorded());
+      if (!picked.recorder.update(now)) return;
+      const recorded = picked.recorder.recorded();
+      elementView.showRecording(recorded);
+      // Otherwise the focus ring would also be in the states that follow.
+      if (recorded.at(-1) === "Focus") (picked.target as HTMLElement).blur();
     } else if (now - checkedAt > CHECK_EVERY_MS) {
       checkedAt = now;
       noticeChange(picked);
@@ -370,12 +412,18 @@ export function openPicker(onClose: () => void): () => void {
   /** Says that the values are old, but leaves it to the tester to read them again. */
   function noticeChange(picked: Picked) {
     const { selection, target } = picked;
-    if (selection.notice !== "") return;
-    const { values } = selection.snapshot;
-    const current = takeSnapshot(target).values;
-    if (Object.entries(current).every(([name, value]) => values[name as ValueName] === value))
-      return;
-    picked.selection = { ...selection, notice: CHANGED };
+    const { hovered, values } = selection.snapshot;
+    if (selection.hoverValues.length > 0 || selection.notice === CHANGED) return;
+    const now = takeSnapshot(target);
+    if (isSame(now, selection.snapshot)) return;
+    picked.selection = {
+      ...selection,
+      notice: selection.notice || CHANGED,
+      hoverValues:
+        hovered && !now.hovered
+          ? VALUE_NAMES.filter((name) => now.values[name] !== values[name])
+          : [],
+    };
     elementView.show(picked.selection);
   }
 
@@ -405,6 +453,7 @@ export function openPicker(onClose: () => void): () => void {
   // ---- Checks
 
   async function check(name: CheckName) {
+    await released;
     if (state.name !== "picked") return;
     if (isLost()) {
       elementView.showFailure(name, "This element is no longer on the page.");
@@ -416,13 +465,18 @@ export function openPicker(onClose: () => void): () => void {
       elementView.showRecording([]);
       return;
     }
-    const isStillPicked = () =>
-      state.name === "picked" && state.selection.snapshot === selection.snapshot;
     elementView.showWaiting(name);
+    checkRun += 1;
+    const run = checkRun;
+    const isStillPicked = () =>
+      run === checkRun &&
+      state.name === "picked" &&
+      state.selection.snapshot === selection.snapshot;
     try {
       if (name === "Similar") {
-        const { check: result, differences, outliers } = await compareWithSimilar(target);
+        const { check: result, differences, ...others } = await compareWithSimilar(target);
         if (!isStillPicked()) return;
+        outliers = others.outliers;
         const count = differences.length;
         elementView.showResult(
           name,
@@ -430,10 +484,9 @@ export function openPicker(onClose: () => void): () => void {
           `${count} ${count === 1 ? "difference" : "differences"}`,
           differences,
         );
-        overlay.setMarks(outliers.map((element) => ({ element, label: "differs" })));
       } else {
-        const result = await checkAccessibility(target, host);
-        if (isStillPicked()) elementView.showResult(name, result, "done");
+        const { check: result, summary } = await checkAccessibility(target, host);
+        if (isStillPicked()) elementView.showResult(name, result, summary);
       }
     } catch {
       if (isStillPicked()) elementView.showFailure(name, "The check didn't work on this page.");
@@ -441,13 +494,24 @@ export function openPicker(onClose: () => void): () => void {
   }
 
   function closeCheck(name: CheckName) {
+    checkRun += 1;
     if (name === "Similar") overlay.setMarks([]);
     if (name === "States" && state.name === "picked") state.recorder = undefined;
   }
 
+  function reopenCheck(name: CheckName) {
+    if (name === "Similar") {
+      overlay.setMarks(outliers.map((element) => ({ element, label: "differs" })));
+    }
+  }
+
   function showFocus() {
-    if (state.name !== "picked" || !(state.target instanceof HTMLElement)) return;
-    state.target.focus({ focusVisible: true, preventScroll: true } as FocusOptions);
+    if (state.name !== "picked") return;
+    const { target } = state;
+    if (target instanceof HTMLElement) {
+      target.focus({ focusVisible: true, preventScroll: true } as FocusOptions);
+    }
+    if (!target.matches(":focus")) elementView.say("This element can't take keyboard focus");
   }
 
   function finishStates() {
@@ -532,17 +596,18 @@ export function openPicker(onClose: () => void): () => void {
     if (!report) return;
     try {
       const { session, findings } = await readSession();
+      const address = session.includeAddress ? currentAddress() : undefined;
       const time = new Date().toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
       await addFinding({
         ...report,
         time,
-        ...(session.includeAddress ? { address: currentAddress() } : {}),
+        ...(address ? { address } : {}),
       });
       // Only now, so that nothing is lost when saving fails.
       elementView.clearNote();
       pickAgain();
       pickView.say(
-        `Saved as finding ${findings.length + 1}. Pick the next element, or press Esc to use the page.`,
+        `Saved as finding ${findings.length + 1}${address ? ` with the address ${address}` : ""}. Pick the next element, or press Esc to use the page.`,
       );
     } catch {
       elementView.say("Couldn't save it. Copy the report instead.");
@@ -552,8 +617,11 @@ export function openPicker(onClose: () => void): () => void {
   // ---- Retest
 
   async function startRetest(report: string) {
-    retestItems = readRetestItems(report);
-    retestElements = retestItems.map(findAgain);
+    pickView.say("");
+    const { items, skipped } = readRetestItems(report);
+    retestItems = items;
+    retestSkipped = skipped;
+    retestPicks = new Map();
     await retestAgain();
     if (retestItems.length === 0) {
       pickView.say(
@@ -563,15 +631,18 @@ export function openPicker(onClose: () => void): () => void {
   }
 
   async function retestAgain() {
-    // An app may have replaced an element since.
-    retestElements = retestElements.map((element, index) => {
-      const item = retestItems[index];
-      return element?.isConnected || !item ? element : findAgain(item);
-    });
-    retestResults = await Promise.all(
-      retestItems.map((item, index) => retest(index + 1, item, retestElements[index])),
+    retestRun += 1;
+    const run = retestRun;
+    const results = await Promise.all(
+      retestItems.map((item) => {
+        const picked = retestPicks.get(item.number);
+        return retest(item, picked?.isConnected ? picked : findAgain(item));
+      }),
     );
-    pickView.showResults(retestResults, windowWarning(retestItems));
+    // Another report may have been pasted since.
+    if (run !== retestRun) return;
+    retestResults = results;
+    pickView.showResults(retestResults, retestSkipped, retestWarning(retestItems));
     markRetest();
   }
 
@@ -579,8 +650,8 @@ export function openPicker(onClose: () => void): () => void {
     const isOpen = state.name === "hover" && pickView.part() === "retest";
     overlay.setMarks(
       isOpen
-        ? retestResults.flatMap(({ element, number }) =>
-            element ? [{ element, label: String(number) }] : [],
+        ? retestResults.flatMap(({ element, item }) =>
+            element ? [{ element, label: String(item.number) }] : [],
           )
         : [],
     );
@@ -588,13 +659,16 @@ export function openPicker(onClose: () => void): () => void {
 
   function pickForRetest(result: RetestResult) {
     state = { name: "hover", forRetest: result };
-    pickView.setHint(`Click the element for finding ${result.number}. Esc cancels.`);
+    pickView.setHint(`Click the element for finding ${result.item.number}. Esc cancels.`);
   }
 
-  async function finishPickForRetest({ number }: RetestResult, target: Element) {
+  async function finishPickForRetest({ item }: RetestResult, target: Element) {
     state = { name: "hover" };
     pickView.setHint();
-    retestElements[number - 1] = target;
+    // A click often lands on something inside the element that the report is about.
+    let same: Element | undefined = target;
+    while (same && same.localName !== item.element) same = parentOf(same);
+    retestPicks.set(item.number, same ?? target);
     // Let the page react to the pointer before measuring.
     await nextFrame();
     await settle(target);
@@ -603,10 +677,14 @@ export function openPicker(onClose: () => void): () => void {
 
   function close() {
     listeners.abort();
-    chrome.storage.local.onChanged.removeListener(showSession);
     cancelAnimationFrame(frame);
     host.remove();
     onClose();
+    try {
+      chrome.storage.local.onChanged.removeListener(showSession);
+    } catch {
+      // The extension was updated or removed while the inspector was open.
+    }
   }
 
   return close;
@@ -615,6 +693,9 @@ export function openPicker(onClose: () => void): () => void {
 /** Enter on a button and element.click() have no click count. They aren't part of a press. */
 const isKeyboardClick = (event: Event) =>
   event.type === "click" && (event as MouseEvent).detail === 0;
+
+const isSame = (one: Snapshot, other: Snapshot) =>
+  VALUE_NAMES.every((name) => one.values[name] === other.values[name]);
 
 const isTextField = (element: Element | null): element is HTMLTextAreaElement | HTMLInputElement =>
   element instanceof HTMLTextAreaElement ||

@@ -14,9 +14,17 @@ export interface RetestItem {
   expected: Partial<Record<ValueName, Expectation>>;
   /** What was measured then, for the values that have an expectation. */
   before: Partial<Record<ValueName, string>>;
+  /** Only when the tester included addresses. */
+  address?: string;
+  /** Values that were seen to change when the pointer left. */
+  hoverValues?: ValueName[];
 }
 
-const LINE = /Retest data: `(.+)`/g;
+/** With the finding's number in the report. */
+export type NumberedItem = RetestItem & { number: number };
+
+// Text copied from a rendered page has lost the backticks.
+const LINE = /Retest data: `?(\[[^\n]*\])/g;
 const MAX_LENGTH = 1_000_000;
 const MAX_ITEMS = 500;
 
@@ -25,17 +33,21 @@ const isWorthRetesting = ({ note, expected }: RetestItem) =>
 
 /** One line for the end of a Markdown report. Tables can't be read back once a tool reformats them. */
 export function writeRetestLine(items: RetestItem[]): string[] {
-  const useful = items.filter(isWorthRetesting);
-  if (useful.length === 0) return [];
-  return ["", `Retest data: \`${JSON.stringify(useful).replaceAll("`", "\\u0060")}\``];
+  if (!items.some(isWorthRetesting)) return [];
+  return ["", `Retest data: \`${JSON.stringify(items).replaceAll("`", "\\u0060")}\``];
 }
 
-/** Reads a report in any of our formats. Returns an empty list if there is nothing to retest. */
-export function readRetestItems(report: string): RetestItem[] {
-  if (report.length > MAX_LENGTH) return [];
+/** Reads a report in any of our formats. Skips findings that don't say what was expected. */
+export function readRetestItems(report: string): { items: NumberedItem[]; skipped: number } {
+  if (report.length > MAX_LENGTH) return { items: [], skipped: 0 };
   const lines = [...report.matchAll(LINE)].flatMap(([, json = ""]) => parseList(json));
-  const items = lines.length > 0 ? lines : parseList(report);
-  return items.flatMap(readItem).filter(isWorthRetesting).slice(0, MAX_ITEMS);
+  // A JSON report can have a code fence or other text around it.
+  const json = report.slice(report.search(/[[{]/), report.search(/[\]}][^\]}]*$/) + 1);
+  const all = (lines.length > 0 ? lines : parseList(json)).slice(0, MAX_ITEMS);
+  const items = all
+    .flatMap((data, index) => readItem(data).map((item) => ({ ...item, number: index + 1 })))
+    .filter(isWorthRetesting);
+  return { items, skipped: all.length - items.length };
 }
 
 function parseList(json: string): unknown[] {
@@ -77,6 +89,10 @@ function readItem(data: unknown): RetestItem[] {
       note: typeof data.note === "string" ? data.note : "",
       expected: wanted,
       before: measured,
+      ...(typeof data.address === "string" ? { address: data.address } : {}),
+      hoverValues: VALUE_NAMES.filter(
+        (name) => Array.isArray(data.hoverValues) && data.hoverValues.includes(name),
+      ),
     },
   ];
 }

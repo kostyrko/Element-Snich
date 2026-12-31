@@ -1,0 +1,4 @@
+/* Without a transition, a pressed button changes at once. */
+#odd {
+  transition: none;
+}

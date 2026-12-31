@@ -37,7 +37,15 @@ export function follow(steps: Step[]): Element | undefined {
 }
 
 const sameTagIn = (parent: Node | null, tag: string) =>
-  [...((parent as ParentNode | null)?.children ?? [])].filter(({ localName }) => localName === tag);
+  childrenOf(parent).filter(({ localName }) => localName === tag);
+
+/** A form with a field named "children" has that field as its `children`, so ask the prototype. */
+function childrenOf(parent: Node | null): Element[] {
+  const type = [Element, Document, ShadowRoot].find((item) => parent instanceof item);
+  if (!type) return [];
+  const { prototype } = type === ShadowRoot ? DocumentFragment : type;
+  return [...(Reflect.get(prototype, "children", parent) as HTMLCollection)];
+}
 
 /** For people, developer tools and AI assistants. */
 export const toSelector = (steps: Step[]) =>

@@ -16,7 +16,7 @@ import {
 import type { Difference } from "./similar.ts";
 import type { Snapshot, ValueName } from "./snapshot.ts";
 import { STATES, type StateName } from "./states.ts";
-import { createCheckbox, createSelect, type Ui } from "./ui.ts";
+import { createCheckbox, createMoveButton, createSelect, type Ui } from "./ui.ts";
 
 const GROUPS: [string, [ValueName, string][]][] = [
   [
@@ -71,6 +71,8 @@ export interface ElementActions {
   /** Runs a check, which then calls showResult. */
   check: (name: CheckName) => void;
   closeCheck: (name: CheckName) => void;
+  /** An earlier result is open again. */
+  reopenCheck: (name: CheckName) => void;
   showFocus: () => void;
   finishStates: () => void;
   pickColour: () => void;
@@ -86,6 +88,8 @@ export interface Selection {
   testId: string | undefined;
   text: string | undefined;
   notice: string;
+  /** Values that changed when the pointer left the element. */
+  hoverValues: ValueName[];
   lost: boolean;
   hasParent: boolean;
   hasChild: boolean;
@@ -95,12 +99,14 @@ export interface Selection {
 export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActions) {
   let selection: Selection | undefined;
   let screenColour = "";
+  let isCopied = false;
 
   const name = create("h2", "name");
   name.id = "name";
   const parent = ui.button("Parent", actions.parent);
   const child = ui.button("Back to child", actions.child);
   const refresh = ui.button("Refresh values", actions.refresh);
+  const move = createMoveButton(ui, () => element);
   const notice = create("p", "notice");
   const note = create("textarea", "field note");
   note.rows = 2;
@@ -157,12 +163,10 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       ui.button("Pick again", actions.pickAgain),
       ui.button("Close", actions.close),
     ),
-    // Outside the part that scrolls, so that it can't be missed.
-    notice,
     create(
       "div",
       "body",
-      create("div", "buttons", parent, child, refresh),
+      create("div", "buttons", parent, child, refresh, move.button),
       create("label", "note-label", "Expected result", note),
       create(
         "section",
@@ -183,6 +187,9 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       extras,
       preview,
     ),
+    // Outside the part that scrolls, so that it can't be missed. Below it, so that buttons don't
+    // move away from the pointer when it appears.
+    notice,
     create(
       "footer",
       "footer",
@@ -196,10 +203,17 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
   element.setAttribute("aria-labelledby", name.id);
   element.hidden = true;
 
+  const recordingButtons = [
+    ui.button("Show focus", actions.showFocus),
+    ui.button("Finish", actions.finishStates, "button primary"),
+  ];
+
   function createCheck(checkName: CheckName) {
     const button = ui.button(checkName, () => {
-      if (result.hidden) actions.check(checkName);
-      else closeCheck(checkName);
+      const box = checks[checkName];
+      if (!result.hidden) closeCheck(checkName);
+      else if (box.check) reopenCheck(checkName);
+      else actions.check(checkName);
     });
     button.ariaExpanded = "false";
     const lines = create("ul", "lines");
@@ -215,7 +229,25 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       include,
       result,
       check: undefined as Check | undefined,
+      differences: [] as Difference[],
     };
+  }
+
+  function reopenCheck(checkName: CheckName) {
+    const { check, differences } = checks[checkName];
+    if (!check) return;
+    const again = checkName === "States" ? "Record again" : "Run again";
+    openCheck(checkName, check.lines.map(line), [
+      ...differences.map((difference) =>
+        ui.button(`Expect ${difference.name} ${difference.common}`, () => {
+          setExpected(difference.name, difference.common);
+          ui.announce(`Expected ${difference.name} set to ${difference.common}`);
+        }),
+      ),
+      ui.button(again, () => actions.check(checkName)),
+    ]);
+    checks[checkName].include.element.hidden = false;
+    actions.reopenCheck(checkName);
   }
 
   function closeCheck(checkName: CheckName) {
@@ -230,7 +262,10 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     for (const other of allChecks) if (other.name !== checkName) closeCheck(other.name);
     const box = checks[checkName];
     box.lines.replaceChildren(...lines.map((entry) => create("li", "", entry)));
-    box.more.replaceChildren(...more);
+    // Leaves buttons that stay in place, because they can have focus.
+    if (more.length === 0 || more.some((button, index) => button !== box.more.children[index])) {
+      box.more.replaceChildren(...more);
+    }
     box.include.element.hidden = true;
     box.result.hidden = false;
     box.button.ariaExpanded = "true";
@@ -292,25 +327,35 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
   /** Reads the fields, shows how the values compare, and writes the report again. */
   function update() {
     if (!selection) return;
+    isCopied = false;
     for (const [key, { input, result }] of rows) {
       const typed = input.value.trim();
       if (typed) selection.typed.set(key, typed);
       else selection.typed.delete(key);
-      const expectation = typed ? readExpected(key, typed, selection.snapshot, probe) : undefined;
+      const expectation = typed ? read(key, typed, selection) : undefined;
       result.textContent = expectation ? explain(selection.snapshot.values[key], expectation) : "";
     }
     const current = toReport();
     if (current) report.value = FORMATS[format.value as Format]([current]);
   }
 
+  /** A line height of 1.5 or a padding of 1em depends on the font size, so use the expected one. */
+  function read(key: ValueName, text: string, { snapshot, typed }: Selection): Expectation {
+    const fontSize = readExpected("font-size", typed.get("font-size") ?? "", snapshot, probe).value;
+    if (key === "font-size" || !fontSize) return readExpected(key, text, snapshot, probe);
+    const values = { ...snapshot.values, "font-size": fontSize };
+    return readExpected(key, text, { ...snapshot, values }, probe);
+  }
+
   function toReport(): Report | undefined {
     if (!selection) return undefined;
-    const { snapshot, locator, typed } = selection;
+    const { snapshot, locator, typed, hoverValues } = selection;
     const expected: Report["expected"] = {};
-    for (const [key, value] of typed) expected[key] = readExpected(key, value, snapshot, probe);
+    for (const [key, value] of typed) expected[key] = read(key, value, selection);
     return {
       snapshot,
       locator,
+      hoverValues,
       expected,
       note: note.value.trim(),
       checks: allChecks.flatMap(({ check, include }) =>
@@ -331,6 +376,7 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
   async function copyReport() {
     update();
     if (await copyText(report.value, root)) {
+      isCopied = true;
       const count = selection?.typed.size ?? 0;
       const values = count === 1 ? "1 expected value" : `${count} expected values`;
       say(`Copied as ${format.value}${count > 0 ? `, with ${values}` : ""}`);
@@ -356,11 +402,13 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     parent.ariaDisabled = String(next.lost || !next.hasParent);
     child.ariaDisabled = String(next.lost || !next.hasChild);
     refresh.ariaDisabled = String(next.lost);
+    move.update();
     if (!isNewSnapshot) return;
 
     for (const box of allChecks) {
       closeCheck(box.name);
       box.check = undefined;
+      box.differences = [];
       box.button.textContent = box.name;
     }
     screenColour = "";
@@ -394,10 +442,17 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       selection?.typed.clear();
     },
 
+    /** A note that is already in a copied report doesn't belong to the next element. */
+    clearCopiedNote() {
+      if (isCopied) note.value = "";
+    },
+
     hasNote: () => note.value.trim() !== "",
-    hasUnsavedText: () => note.value.trim() !== "" || (selection?.typed.size ?? 0) > 0,
+    hasUnsavedText: () =>
+      !isCopied && (note.value.trim() !== "" || (selection?.typed.size ?? 0) > 0),
 
     showWaiting(checkName: CheckName) {
+      say("");
       openCheck(checkName, ["Checking…"], []);
     },
 
@@ -408,25 +463,22 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       differences: Difference[] = [],
     ) {
       const box = checks[checkName];
-      openCheck(
-        checkName,
-        check.lines.map(line),
-        differences.map((difference) =>
-          ui.button(`Expect ${difference.name} ${difference.common}`, () =>
-            setExpected(difference.name, difference.common),
-          ),
-        ),
-      );
+      // When the tester runs a check again, they have already decided about the report.
+      if (!box.check) box.include.input.checked = true;
       box.check = check;
-      box.include.element.hidden = false;
-      box.include.input.checked = true;
+      box.differences = differences;
+      // The buttons are replaced, so focus would get lost.
+      const hadFocus = box.result.contains(root.activeElement);
+      reopenCheck(checkName);
+      if (hadFocus) box.button.focus();
       box.button.textContent = `${checkName}: ${summary}`;
       update();
-      ui.say(status, "", `${checkName}: ${summary}`);
+      ui.announce(`${checkName}: ${summary}`);
     },
 
     showFailure(checkName: CheckName, message: string) {
       openCheck(checkName, [message], []);
+      ui.announce(message);
     },
 
     /** The list ticks itself while the tester goes through the states. */
@@ -438,14 +490,6 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
         Pressed: "press and hold the mouse button on it. The page won't get the click",
         Disabled: "only if the app can disable it",
       };
-      const { more } = checks.States;
-      const buttons =
-        more.childElementCount > 0
-          ? ([...more.children] as HTMLElement[])
-          : [
-              ui.button("Show focus", actions.showFocus),
-              ui.button("Finish", actions.finishStates, "button primary"),
-            ];
       openCheck(
         "States",
         [
@@ -454,9 +498,9 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
           ),
           "Esc cancels the recording.",
         ],
-        buttons,
+        recordingButtons,
       );
-      ui.say(status, "", recorded.length > 0 ? `${recorded.at(-1)} recorded` : "Recording states");
+      ui.announce(recorded.length > 0 ? `${recorded.at(-1)} recorded` : "Recording states");
     },
 
     closeCheck,

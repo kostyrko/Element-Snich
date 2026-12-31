@@ -1,3 +1,5 @@
+import { settle } from "./snapshot.ts";
+
 const MARGIN = 16;
 
 /** A picture of the element and a little around it, as far as it is inside the window. */
@@ -7,6 +9,8 @@ export async function takeScreenshot(target: Element, overlay: HTMLElement) {
   try {
     await nextFrame();
     await nextFrame();
+    // The pointer has just left for the panel, so a hover effect may still be fading.
+    await settle(target);
     const rect = target.getBoundingClientRect();
     const url: unknown = await chrome.runtime.sendMessage("capture");
     if (typeof url !== "string") throw new Error("No picture");

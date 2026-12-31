@@ -24,9 +24,9 @@ export interface Similar {
  * use the picked values, because those were read with the pointer over the element.
  */
 export async function compareWithSimilar(target: Element): Promise<Similar> {
-  await settle(target);
   const others = findSimilar(target);
-  const label = `other visible ${target.localName} elements like it`;
+  await Promise.all([target, ...others].map(settle));
+  const label = `${others.length === LIMIT ? "of the " : ""}other visible ${target.localName} elements like it`;
   if (others.length < 2) {
     const lines = [`Too few to compare: ${others.length} ${label} on this page.`];
     return { check: { title: "Similar elements", lines }, differences: [], outliers: [] };
@@ -36,12 +36,15 @@ export async function compareWithSimilar(target: Element): Promise<Similar> {
     element,
     values: takeSnapshot(element).values,
   }));
+  // Without a border there is still a border colour, but nobody can see it.
+  const allHaveBorders = measured.every(({ values }) => /[1-9]/.test(values["border-width"]));
   const lines = [`Compared with ${others.length} ${label} on this page.`];
   if (target.matches(":hover")) lines.push("The pointer was over the picked element.");
   const differences: Difference[] = [];
   const outliers = new Set<Element>();
 
   for (const name of COMPARED) {
+    if (name === "border-color" && !allHaveBorders) continue;
     const counts = new Map<string, number>();
     for (const { values } of measured) {
       counts.set(values[name], (counts.get(values[name]) ?? 0) + 1);

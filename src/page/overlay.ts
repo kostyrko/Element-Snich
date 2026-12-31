@@ -11,6 +11,7 @@ export interface Mark {
   label: string;
 }
 
+const LABEL_HEIGHT = 24;
 const SIDES = ["top", "right", "bottom", "left"] as const;
 
 /** What the inspector draws on the page. It lives in a shadow root, away from the page's styles. */
@@ -118,7 +119,8 @@ export function createOverlay() {
       for (const [index, { element }] of marked.entries()) {
         const mark = marks.children[index] as HTMLElement;
         mark.hidden = !element.isConnected;
-        place(mark, element);
+        const { top } = place(mark, element);
+        mark.classList.toggle("label-below", top < LABEL_HEIGHT);
       }
     },
   };

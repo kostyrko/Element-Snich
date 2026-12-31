@@ -8,7 +8,10 @@ type Axe = typeof import("axe-core");
  * Runs axe-core on one element and what is inside it. Its results can quote the page, so only the
  * name of the rule, axe's own fixed text, and numbers are used.
  */
-export async function checkAccessibility(target: Element, overlay: Element): Promise<Check> {
+export async function checkAccessibility(
+  target: Element,
+  overlay: Element,
+): Promise<{ check: Check; summary: string }> {
   await settle(target);
   const axe = await loadAxe();
   const results: AxeResults = await axe.run(
@@ -24,7 +27,11 @@ export async function checkAccessibility(target: Element, overlay: Element): Pro
   const unsure = results.incomplete.map((result) => describe(result, "Check by hand: "));
   const lines = problems.length > 0 ? problems : ["No problems found by the automatic checks."];
   if (target.matches(":hover")) lines.push("The pointer was over the element.");
-  return { title: "Accessibility", lines: [...lines, ...unsure] };
+  const count = problems.length === 1 ? "1 problem" : `${problems.length || "no"} problems`;
+  return {
+    check: { title: "Accessibility", lines: [...lines, ...unsure] },
+    summary: unsure.length > 0 ? `${count}, ${unsure.length} to check by hand` : count,
+  };
 }
 
 async function loadAxe(): Promise<Axe> {

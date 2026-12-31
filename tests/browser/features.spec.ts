@@ -18,6 +18,8 @@ test("the consistency check names the common value and offers it", async ({ insp
   await expect(lines).toContainText("font-size: 5 of 6 have 14px, this one has 16px.");
   // The pointer was over the element when it was picked, which must not count as a difference.
   await expect(lines).not.toContainText("background-color");
+  // None of these buttons has a border, so its colour can't be seen.
+  await expect(lines).not.toContainText("border-color");
   await expect(host.locator(".mark")).toHaveCount(3);
 
   await inspector.button("Expect font-size 14px").click();
@@ -46,6 +48,7 @@ test("the accessibility check finds contrast, name and size without quoting the 
   await inspector.button("Accessibility").click();
   await expect(lines).toContainText("(color-contrast)");
   await expect(lines).toContainText("needed is 4.5");
+  await expect(inspector.button("Accessibility: 1 problem")).toBeVisible();
 
   await inspector.button("Pick again").click();
   await inspector.pick("#tiny");
@@ -58,6 +61,7 @@ test("the accessibility check finds contrast, name and size without quoting the 
   await inspector.pick("#odd");
   await inspector.button("Accessibility").click();
   await expect(lines).toHaveText("No problems found by the automatic checks.");
+  await expect(inspector.button("Accessibility: no problems")).toBeVisible();
 });
 
 test("the state check records what the tester brings about, and keeps the click", async ({
@@ -198,4 +202,189 @@ test("hovering shows margin, border and padding, and picking leaves only the out
   await inspector.pick("#buy");
   await expect(host.locator(".margin")).toBeHidden();
   await expect(inspector.outline).toBeVisible();
+});
+
+test("a picked button is measured without the press that picked it", async ({ inspector }) => {
+  await openList(inspector);
+  await inspector.page.addStyleTag({ url: "/pressed.css" });
+  await inspector.pick("#odd");
+  await expect(inspector.value("Background")).toContainText("rgb(0, 0, 255)");
+  expect(await inspector.copyReport()).toContain("- background-color: rgb(0, 0, 255)");
+});
+
+test("a check can be closed, read again and left out of the report", async ({ inspector }) => {
+  const { panel, host } = inspector;
+  await openList(inspector);
+  await inspector.pick("#odd");
+  await inspector.button("Similar").click();
+  await expect(host.locator(".mark")).toHaveCount(3);
+  const include = panel.getByLabel("Include in report").filter({ visible: true });
+  await include.uncheck();
+  await inspector.button("Similar: 1 difference").click();
+  await expect(host.locator(".mark")).toHaveCount(0);
+  await inspector.button("Similar: 1 difference").click();
+  await expect(host.locator(".mark")).toHaveCount(3);
+  await expect(include).not.toBeChecked();
+  await inspector.button("Run again").click();
+  await expect(include).not.toBeChecked();
+});
+
+test("focus isn't part of the states that follow it", async ({ inspector }) => {
+  const { panel } = inspector;
+  const lines = panel.locator(".lines:visible");
+  await openList(inspector);
+  await inspector.pick("#odd");
+  await inspector.button("States").click();
+  await awayFromElement(inspector);
+  await inspector.button("Show focus").click();
+  await expect(lines).toContainText("✓ Focus");
+  await expect(lines).toContainText("✓ Normal");
+  await expect(inspector.page.locator("#odd")).not.toBeFocused();
+});
+
+test("Esc warns once before a note is lost, wherever the focus is", async ({ inspector }) => {
+  const { page, panel, host } = inspector;
+  await inspector.open();
+  await inspector.pick("#buy");
+  await panel.getByLabel("Expected result").fill("Keep me");
+  await inspector.button("Accessibility").click();
+  await page.keyboard.press("Escape");
+  await expect(panel.locator(".status")).toContainText("Your text will be lost");
+  await page.keyboard.press("Escape");
+  await expect(host).toHaveCount(0);
+});
+
+test("a note that was copied isn't kept for the next element", async ({ inspector }) => {
+  const note = inspector.panel.getByLabel("Expected result");
+  await inspector.open();
+  await inspector.pick("#buy");
+  await note.fill("First");
+  await inspector.button("Pick again").click();
+  await inspector.pick("#buy");
+  await expect(note).toHaveValue("First");
+  await inspector.copyReport();
+  await inspector.button("Pick again").click();
+  await inspector.pick("#card");
+  await expect(note).toHaveValue("");
+});
+
+test("the panel can be moved off the element", async ({ inspector }) => {
+  const { page, panel } = inspector;
+  await page.setViewportSize({ width: 640, height: 400 });
+  await inspector.open();
+  await inspector.pick("#buy");
+  const left = async () => (await panel.boundingBox())?.x;
+  const before = await left();
+  await panel.getByRole("button", { name: /^Move/ }).click();
+  expect(await left()).not.toBe(before);
+});
+
+test("a late result doesn't end a recording or reach the next element", async ({ inspector }) => {
+  const { page, panel } = inspector;
+  const lines = panel.locator(".lines:visible");
+  await openList(inspector);
+  const slowDown = () =>
+    page.locator("#odd").evaluate((element) => {
+      element.animate({ opacity: [0.9, 1] }, 800);
+    });
+  await inspector.pick("#odd");
+  await slowDown();
+  await inspector.button("Accessibility").click();
+  await inspector.button("States").click();
+  await awayFromElement(inspector);
+  await page.waitForTimeout(1200);
+  await expect(lines).toContainText("✓ Normal");
+  await page.keyboard.press("Escape");
+
+  await slowDown();
+  await inspector.button("Similar").click();
+  await inspector.button("Pick again").click();
+  await inspector.pick("#pale");
+  await page.waitForTimeout(1000);
+  await expect(lines).toHaveCount(0);
+
+  await inspector.button("Similar").click();
+  await expect(lines).toContainText("Compared with");
+  await inspector.button("Pick again").click();
+  await inspector.pick("#submit");
+  expect(await inspector.copyReport()).not.toContain("### Similar elements");
+});
+
+test("hover together with focus isn't recorded as either", async ({ inspector }) => {
+  const { page, panel } = inspector;
+  const lines = panel.locator(".lines:visible");
+  await openList(inspector);
+  await inspector.pick("#odd");
+  await inspector.button("States").click();
+  await awayFromElement(inspector);
+  await expect(lines).toContainText("✓ Normal");
+  await inspector.button("Show focus").focus();
+  await inspector.point("#odd");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#odd")).toBeFocused();
+  await page.waitForTimeout(400);
+  await page.locator("#odd").evaluate((element) => element.blur());
+  await expect(lines).toContainText("✓ Hover");
+  await expect(lines).not.toContainText("✓ Focus");
+  await inspector.button("Finish").focus();
+  await page.keyboard.press("Enter");
+  await expect(lines).toContainText("Hover: background-color");
+  await expect(lines).not.toContainText("outline-width");
+});
+
+test("a page gets no double click, right click or Enter while recording", async ({ inspector }) => {
+  const { page } = inspector;
+  await openList(inspector);
+  await page.evaluate(() => {
+    for (const type of ["dblclick", "contextmenu", "auxclick", "keydown", "click", "mousedown"]) {
+      document.addEventListener(type, () => {
+        document.title = type;
+      });
+    }
+  });
+  await inspector.pick("#odd");
+  await inspector.button("States").click();
+  await inspector.point("#odd");
+  await page.mouse.dblclick(120, 23);
+  await page.mouse.click(120, 23, { button: "right" });
+  await page.mouse.click(120, 23, { button: "middle" });
+  await page.locator("#odd").evaluate((element) => element.focus());
+  await page.keyboard.press("Enter");
+  expect(await page.title()).toBe("Similar elements");
+});
+
+test("a relative line height uses the expected font size", async ({ inspector }) => {
+  await inspector.open();
+  await inspector.pick("#buy");
+  await inspector.expectValue("Font size", "16");
+  await inspector.expectValue("Line height", "1.5");
+  expect(await inspector.copyReport()).toContain("| line-height | 20px | 24px |");
+});
+
+test("a form with a field named children can be used", async ({ inspector }) => {
+  await inspector.page.evaluate(() => {
+    const form = document.createElement("form");
+    const field = document.createElement("input");
+    field.name = "children";
+    form.append(field);
+    document.body.prepend(form);
+  });
+  await inspector.open();
+  await inspector.pick("form input");
+  await expect(inspector.panel.locator(".name")).toContainText("input");
+  expect(await inspector.copyReport()).toContain("`html > body > form > input`");
+});
+
+test("Esc still closes the inspector after the extension was reloaded", async ({
+  inspector,
+  context,
+}) => {
+  await inspector.open();
+  await context
+    .serviceWorkers()[0]
+    ?.evaluate(() => chrome.runtime.reload())
+    .catch(() => {});
+  await inspector.page.waitForTimeout(500);
+  await inspector.page.keyboard.press("Escape");
+  await expect(inspector.host).toHaveCount(0);
 });

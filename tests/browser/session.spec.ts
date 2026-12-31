@@ -27,7 +27,7 @@ test("a session survives a reload, and can be edited and copied", async ({
   const worker = context.serviceWorkers()[0];
   expect(await worker?.evaluate(() => chrome.action.getBadgeText({}))).toBe("2");
 
-  await pickView.locator("li").nth(1).getByRole("button", { name: "Edit" }).click();
+  await pickView.locator("li").nth(1).getByRole("button", { name: "Edit finding 2" }).click();
   await pickView.locator("li textarea").fill("As wide as the button");
   await press(inspector, "Save");
   await expect(pickView.locator("li").nth(1)).toContainText("As wide as the button");
@@ -46,7 +46,7 @@ test("findings can be removed, brought back and cleared", async ({ inspector }) 
   await inspector.open();
   await add(inspector, "#buy", "One");
   await press(inspector, "Session (1)");
-  await press(inspector, "Remove");
+  await press(inspector, "Remove finding 1");
   await expect(pickView.locator("li")).toHaveCount(0);
   await press(inspector, "Undo remove");
   await expect(pickView.locator("li")).toHaveCount(1);
@@ -60,7 +60,7 @@ test("the address is saved only when chosen, and without parameters", async ({ i
   const { pickView } = inspector;
   await inspector.open();
   await press(inspector, "Session (0)");
-  await pickView.getByLabel("Include page addresses").check();
+  await pickView.getByLabel("Save the page address").check();
   await add(inspector, "#buy", "One");
   await press(inspector, "Session (1)");
   await press(inspector, "Copy session (1)");
@@ -68,6 +68,9 @@ test("the address is saved only when chosen, and without parameters", async ({ i
   const report = await readClipboard(inspector);
   expect(report).toMatch(/- Page: http:\/\/127\.0\.0\.1:\d+\/\n/);
   expect(report).not.toContain("token");
+  await pickView.getByLabel("Save the page address").uncheck();
+  await press(inspector, "Copy session (1)");
+  await expect.poll(() => readClipboard(inspector)).not.toContain("127.0.0.1");
 });
 
 test("copying a report copies only this element, not the session", async ({ inspector }) => {
@@ -156,4 +159,182 @@ test("retest warns about another window size and useless text", async ({ inspect
   await pickView.getByLabel("Paste an earlier report").fill("Something else");
   await press(inspector, /^Check$/);
   await expect(pickView.locator(".status")).toContainText("nothing to retest");
+});
+
+test("a double click neither clears the session nor removes two findings", async ({
+  inspector,
+}) => {
+  const { pickView } = inspector;
+  await inspector.open();
+  for (const note of ["One", "Two", "Three"]) await add(inspector, "#buy", note);
+  await press(inspector, "Session (3)");
+  await pickView.getByRole("button", { name: "Clear session" }).dblclick();
+  await pickView.getByRole("button", { name: "Remove finding 1" }).dblclick();
+  await expect(pickView.locator("li")).toHaveCount(2);
+  await press(inspector, "Remove finding 1");
+  await expect(pickView.locator("li")).toHaveCount(1);
+  await expect(pickView.getByRole("button", { name: "Undo remove" })).toBeFocused();
+});
+
+test("text in a finding that is being edited survives other changes", async ({ inspector }) => {
+  const { page, pickView } = inspector;
+  await inspector.open();
+  await add(inspector, "#buy", "One");
+  await add(inspector, "#card", "Two");
+  await press(inspector, "Session (2)");
+  await press(inspector, "Edit finding 1");
+  await pickView.locator("li textarea").fill("Changed");
+  await pickView.getByLabel("Session name").fill("Bug bash");
+  await press(inspector, "Remove finding 2");
+  await expect(pickView.locator("li")).toHaveCount(1);
+  await expect(pickView.locator("li textarea")).toHaveValue("Changed");
+  await page.keyboard.press("Escape");
+  await expect(pickView.locator(".status")).toContainText("Your text will be lost");
+  await press(inspector, "Save");
+  await expect(pickView.locator("li")).toContainText("Changed");
+  await expect(pickView.getByRole("button", { name: "Edit finding 1" })).toBeFocused();
+});
+
+test("retest keeps the report's numbers and doesn't judge findings from another page", async ({
+  inspector,
+}) => {
+  const { page, pickView, host } = inspector;
+  await inspector.open();
+  await press(inspector, "Session (0)");
+  await pickView.getByLabel("Save the page address").check();
+  await inspector.pick("#card");
+  await inspector.button("Add to session").click();
+  await add(inspector, "#buy", "Too pale\nShould be darker");
+  await press(inspector, /^Session/);
+  await press(inspector, "Copy session (2)");
+  await expect(pickView.locator(".status")).toContainText("Copied 2 findings");
+  const report = await readClipboard(inspector);
+  await startRetest(inspector, report);
+  await expect(pickView.locator("li:visible")).toContainText("2. Check by eye: Too pale");
+  await expect(pickView.locator("li:visible")).toContainText("Should be darker");
+  await expect(pickView).toContainText("Skipped, because nothing was expected: 1");
+  await expect(host.locator(".mark")).toHaveText("2");
+
+  await page.evaluate(() => history.pushState(null, "", "/other"));
+  await press(inspector, /^Check$/);
+  await expect(pickView.locator("li:visible")).toContainText("2. Other page");
+});
+
+/** Writes a report about an element, with one expected value and maybe a note. */
+const write = async (
+  inspector: Inspector,
+  selector: string,
+  [label, expected]: [string, string],
+  note = "",
+) => {
+  await inspector.pick(selector);
+  await inspector.page.mouse.move(600, 700);
+  await inspector.panel.getByLabel("Expected result").fill(note);
+  await inspector.expectValue(label, expected);
+  return inspector.copyReport();
+};
+const openList = async (inspector: Inspector) => {
+  await inspector.page.goto(new URL("/list.html", inspector.page.url()).href);
+  await inspector.open();
+};
+
+test("retest never says Pass for words, hidden elements or hover values", async ({ inspector }) => {
+  const { page, pickView } = inspector;
+  const result = pickView.locator("li:visible");
+  await openList(inspector);
+  const withNote = await write(inspector, "#odd", ["Font size", "16"], "The icon must be red");
+  await inspector.button("Pick again").click();
+  await startRetest(inspector, withNote);
+  await expect(result).toContainText("1. Check by eye: The icon must be red");
+  await expect(result).toContainText("expected 16px. Pass");
+  await press(inspector, /^Retest$/);
+
+  await inspector.point("#odd");
+  await expect(inspector.tooltip).toContainText("background rgb(0, 0, 255)");
+  await inspector.pick("#odd");
+  await page.mouse.move(600, 700);
+  await expect(inspector.panel.locator(".notice")).toContainText("looks different");
+  await inspector.button("Expect background").click();
+  await page.keyboard.type("rgb(200, 200, 200)");
+  const onHover = await inspector.copyReport();
+  await inspector.button("Pick again").click();
+  await startRetest(inspector, onHover);
+  await expect(result).toContainText("1. Check by eye: button");
+  await expect(result).toContainText("The report has values from when the pointer was over");
+
+  await page.locator("#odd").evaluate((element) => {
+    element.style.visibility = "hidden";
+  });
+  await press(inspector, "Check again");
+  await expect(result).toContainText("1. Not found");
+  await expect(result).toContainText("hidden");
+});
+
+test("retest doesn't accept another test ID in the same place", async ({ inspector }) => {
+  const { page, pickView, panel } = inspector;
+  await inspector.open();
+  await inspector.pick("#buy");
+  await panel.getByText("Add to report").click();
+  await panel.getByLabel(/Include test ID/).check();
+  await inspector.expectValue("Font size", "14");
+  const report = await inspector.copyReport();
+  await inspector.button("Pick again").click();
+  await startRetest(inspector, report);
+  await expect(pickView.locator("li:visible")).toContainText("1. Pass");
+  await page.locator("#buy").evaluate((button) => {
+    button.dataset.testid = "cancel";
+  });
+  await press(inspector, "Check again");
+  await expect(pickView.locator("li:visible")).toContainText("1. Not found");
+});
+
+test("picking for a retest finds the element around the click", async ({ inspector }) => {
+  const { page, pickView } = inspector;
+  await inspector.open();
+  const report = await write(inspector, "#buy", ["Width", "160"]);
+  await inspector.button("Pick again").click();
+  await page.evaluate(() => document.body.prepend(document.createElement("button")));
+  await startRetest(inspector, report);
+  await press(inspector, /^Pick it/);
+  await inspector.pick("#icon");
+  await expect(pickView.locator("li:visible")).toContainText("1. Pass");
+});
+
+test("retest waits for a transition, and a later report wins", async ({ inspector }) => {
+  const { page, pickView } = inspector;
+  await openList(inspector);
+  const slow = await write(inspector, "#odd", ["Font size", "20"]);
+  await inspector.button("Pick again").click();
+  const quick = await write(inspector, "#pale", ["Font size", "14"]);
+  await inspector.button("Pick again").click();
+  const change = (from: string, to: string) =>
+    page.locator("#odd").evaluate(
+      (element, sizes) => {
+        element.animate({ fontSize: sizes }, { duration: 700, fill: "forwards", easing: "linear" });
+      },
+      [from, to],
+    );
+  await change("16px", "20px");
+  await startRetest(inspector, slow);
+  await expect(pickView.locator("li:visible")).toContainText("now 20px");
+  await change("20px", "30px");
+  await press(inspector, /^Check$/);
+  await pickView.getByLabel("Paste an earlier report").fill(quick);
+  await press(inspector, /^Check$/);
+  await expect(pickView.locator("li:visible")).toContainText("now 14px");
+  await page.waitForTimeout(900);
+  await expect(pickView.locator("li:visible")).toContainText("now 14px");
+});
+
+test("the saved address is shown, also after the page has changed it", async ({ inspector }) => {
+  const { page, pickView } = inspector;
+  await inspector.open();
+  await press(inspector, "Session (0)");
+  await pickView.getByLabel("Save the page address").check();
+  await page.evaluate(() => history.pushState(null, "", "/reset/FICTIONAL"));
+  await add(inspector, "#buy", "One");
+  await expect(pickView.locator(".status")).toContainText("/reset/FICTIONAL");
+  await press(inspector, /^Session/);
+  await expect(pickView.getByLabel("Save the page address")).toBeVisible();
+  await expect(pickView.locator(".check:visible")).toContainText("/reset/FICTIONAL");
 });

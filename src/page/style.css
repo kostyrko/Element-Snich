@@ -77,6 +77,11 @@
     sans-serif;
 }
 
+.label-below span {
+  top: 100%;
+  bottom: auto;
+}
+
 .tooltip,
 .panel {
   position: absolute;
@@ -207,7 +212,7 @@
   padding: 8px 12px;
   color: #fef3c7;
   background: #451a03;
-  border-bottom: 1px solid #f59e0b;
+  border-top: 1px solid #f59e0b;
 }
 
 .note-label {
@@ -346,7 +351,7 @@ summary {
 .status {
   flex-basis: 100%;
   min-height: 18px;
-  margin: 0;
+  margin: 4px 0 0;
 }
 
 .live {
