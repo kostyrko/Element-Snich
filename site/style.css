@@ -81,8 +81,8 @@ h2 {
 }
 
 h1 {
-  max-width: 13ch;
-  font-size: clamp(42px, 8vw, 104px);
+  max-width: 15ch;
+  font-size: clamp(40px, 7.4vw, 96px);
   line-height: 0.98;
 }
 
