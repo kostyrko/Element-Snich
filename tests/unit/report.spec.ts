@@ -2,11 +2,14 @@ import { expect, test } from "@playwright/test";
 import {
   compare,
   type Report,
+  readable,
+  titleOf,
+  toGherkin,
   toJson,
   toMarkdown,
   toPrompt,
-  withAlpha,
 } from "../../src/page/report.ts";
+import { readRetestItems } from "../../src/page/retest.ts";
 
 const report: Report = {
   snapshot: {
@@ -58,11 +61,11 @@ for (const [measured, expected, result] of [
 }
 
 test("alpha is spelled out for colours that aren't opaque", () => {
-  expect(withAlpha("rgb(1, 2, 3)")).toBe("rgb(1, 2, 3)");
-  expect(withAlpha("rgba(0, 0, 0, 0)")).toBe("rgba(0, 0, 0, 0) (transparent, alpha 0)");
+  expect(readable("rgb(1, 2, 3)")).toBe("#010203");
+  expect(readable("rgba(0, 0, 0, 0)")).toBe("transparent");
   // Borders can have a colour for each side.
-  expect(withAlpha("rgba(0, 0, 0, 0) rgb(1, 2, 235)")).toBe("rgba(0, 0, 0, 0) rgb(1, 2, 235)");
-  expect(withAlpha("oklch(0.5 0.1 20 / 0.25)")).toBe("oklch(0.5 0.1 20 / 0.25) (alpha 0.25)");
+  expect(readable("rgba(0, 0, 0, 0) rgb(1, 2, 235)")).toBe("rgba(0, 0, 0, 0) #0102eb");
+  expect(readable("oklch(0.5 0.1 20 / 0.25)")).toBe("oklch(0.5 0.1 20 / 0.25) (alpha 0.25)");
 });
 
 test("texts from the page can't break the Markdown", () => {
@@ -72,8 +75,125 @@ test("texts from the page can't break the Markdown", () => {
       expected: { "font-family": { typed: "Arial", value: "Arial" } },
     },
   ]);
-  expect(markdown).toContain("- Element: `x |y`");
-  expect(markdown).toContain('| font-family | A\\\\\\|B" | Arial | Different |');
+  expect(markdown).toContain("- Element: `x |y`, 160 × 40 CSS px");
+  expect(markdown).toContain('- font-family: A\\|B" (different)');
+});
+
+test("the report reads like a tester's ticket", () => {
+  const markdown = toMarkdown([
+    {
+      ...report,
+      snapshot: { ...report.snapshot, element: "button", browser: "Chrome 140 on Windows" },
+      address: "https://shop.example/cart",
+      expected: {
+        "font-size": { typed: "16", value: "16px" },
+        height: { typed: "40px", value: "40px" },
+      },
+      note: "Same as the other buttons",
+      checks: [{ title: "Similar elements", lines: ["font-size: 5 of 6 have 16px."] }],
+    },
+  ]);
+  expect(markdown.slice(0, markdown.indexOf("\n### All measured values"))).toBe(
+    `## button: font-size is 14px, should be 16px
+
+### Where
+
+- Page: https://shop.example/cart
+- Element: \`button\`, 160 × 40 CSS px
+- Place in the page: \`html > button:nth-of-type(2)\`
+
+### Steps to reproduce
+
+1. Open the page in a window of 1280 × 800 CSS px.
+2. Find the \`button\` at the place given above.
+3. Check its font-size and height.
+
+### As is
+
+- font-size: 14px (2 px smaller than expected)
+- height: 40px (matches)
+- Similar elements:
+  - font-size: 5 of 6 have 16px.
+
+### To be (expected)
+
+- font-size: 16px
+- height: 40px
+
+Same as the other buttons
+
+### Environment
+
+- Browser: Chrome 140 on Windows
+- Window: 1280 × 800 CSS px, device pixel ratio 2
+- Pointer over the element: no
+`,
+  );
+});
+
+test("without an expectation, the report shows the main values and says what is missing", () => {
+  const markdown = toMarkdown([report]);
+  expect(markdown).toContain("### As is\n\n- width: 160px\n- height: 40px\n- font-size: 14px");
+  expect(markdown).toContain("### To be (expected)\n\nNot filled in.");
+});
+
+test("the title counts the differences, and quotes words when nothing else differs", () => {
+  const size = { typed: "16", value: "16px" };
+  expect(titleOf({ ...report, expected: { "font-size": size, height: size }, note: "A" })).toBe(
+    "x`|y: font-size is 14px, should be 16px, and 1 more",
+  );
+  expect(titleOf({ ...report, note: "Bigger\nand bolder" })).toBe("x`|y: expected “Bigger”");
+});
+
+test("reports copied before the ticket format can still be retested", () => {
+  const item = {
+    element: "button",
+    locator: [["button", 1, 1]],
+    viewport: { width: 1280, height: 800 },
+    hovered: true,
+    note: "",
+    expected: { height: { typed: "40", value: "40px" } },
+    before: { height: "36px" },
+  };
+  const old = `## Element report\n\n### Comparison\n\nRetest data: \`${JSON.stringify([item])}\``;
+  expect(readRetestItems(old).items).toHaveLength(1);
+});
+
+test("Gherkin has a scenario that passes once the finding is fixed", () => {
+  const gherkin = toGherkin([
+    {
+      ...report,
+      snapshot: { ...report.snapshot, element: "button" },
+      address: "https://shop.example/cart",
+      expected: {
+        "font-size": { typed: "16", value: "16px" },
+        "font-family": { typed: '"Open Sans"', value: '"Open Sans"' },
+      },
+      note: 'Like the "Buy" button\n"""\nScenario: not a step',
+      checks: [{ title: "Similar elements", lines: ["font-size: 5 of 6 have 16px."] }],
+    },
+  ]);
+  expect(gherkin.slice(0, gherkin.indexOf("\n  # Retest data"))).toBe(
+    String.raw`Feature: Element Snitch report
+
+  Scenario: button: font-size is 14px, should be 16px, and 1 more
+    # As is: font-size 14px. 2 px smaller than expected
+    # As is: font-family A\|B". Different
+    # Similar elements: font-size: 5 of 6 have 16px.
+    Given the page "https://shop.example/cart" is open
+    And the window is "1280 × 800 CSS px"
+    When I look at the element "button" at "html > button:nth-of-type(2)"
+    Then its font-size should be "16px"
+    And its font-family should be "\"Open Sans\""
+    And it should match this description:
+      """
+      Like the "Buy" button
+      '''
+      Scenario: not a step
+      """
+`,
+  );
+  expect(toGherkin([report])).toContain("    # To be: not filled in");
 });
 
 test("the prompt asks for the expected result when there is none", () => {

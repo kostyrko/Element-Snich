@@ -4,6 +4,7 @@
       "**",
       "!!**/dist",
       "!!**/dist-test",
+      "!!**/dist-mcp",
       "!!**/_site",
       "!!**/test-results",
       "!!**/playwright-report"

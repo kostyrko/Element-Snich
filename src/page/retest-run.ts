@@ -50,6 +50,10 @@ export async function retest(
   // The title shows only the first line.
   const details = item.note.split("\n").slice(1).map(line).filter(Boolean);
   const base = { item, values: [], remarks: details };
+  if (item.problem !== undefined) {
+    const remarks = [...details, "Do the same steps and look at Problems. It shouldn't be there."];
+    return { ...base, outcome: "Check by eye", remarks };
+  }
   if (!element?.isConnected) {
     return isFromOtherPage(item)
       ? { ...base, outcome: "Other page", remarks: [...details, `Reported on ${item.address}`] }
@@ -97,6 +101,7 @@ function outcomeOf(result: string): Outcome {
 }
 
 export const retestTitle = ({ item }: RetestResult) =>
+  line(item.problem ?? "") ||
   line(item.note.split("\n")[0] ?? "") ||
   `${item.element}: ${Object.keys(item.expected).join(", ")}`;
 

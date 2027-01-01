@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Documentation: Element Snitch</title>
+    <meta name="description" content="Every tool in Element Snitch: what it is for, how to use it, and an example." />
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="docs">
+    <a class="skip" href="#content">Skip to the content</a>
+    <header class="intro">
+      <div class="top">
+        <a class="logo" href="./"><img src="icon.png" alt="" width="36" height="36" />Element Snitch</a>
+        <nav aria-label="Main">
+          <a href="./#questions">What it answers</a>
+          <a href="docs.html" aria-current="page">Documentation</a>
+          <a href="./#install">Install</a>
+          <a href="https://github.com/kostyrko/Element-Snich">GitHub</a>
+        </nav>
+      </div>
+      <div class="hero" id="content" tabindex="-1">
+        <h1>Documentation</h1>
+        <p class="lead">
+          Every tool: what it’s for, how to use it, and an example. New here?
+          <a href="./#install">Install it</a>, then start with <a href="#pick">Pick an element</a>.
+        </p>
+      </div>
+    </header>
+
+    <div class="manual">
+      <nav class="contents" aria-label="Tools">
+        <ul>
+          <li>
+            <a href="#report">Report a bug</a>
+            <ul>
+              <li><a href="#pick">Pick an element</a></li>
+              <li><a href="#expected-value">Say what it should be</a></li>
+              <li><a href="#copy">Copy the report</a></li>
+              <li><a href="#similar">Check: Similar</a></li>
+              <li><a href="#accessibility">Check: Accessibility</a></li>
+              <li><a href="#states">Check: States</a></li>
+              <li><a href="#problems">Problems</a></li>
+              <li><a href="#more">Colour, screenshot, test ID and address</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#scenarios">Create a test scenario</a>
+            <ul>
+              <li><a href="#scenario">Record the steps</a></li>
+              <li><a href="#expected">Say what should be true</a></li>
+              <li><a href="#requests">See how the page talks to its server</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#playwright">Make Playwright tests</a>
+            <ul>
+              <li><a href="#bug-test">A bug becomes a test</a></li>
+              <li><a href="#scenario-test">A scenario becomes a test</a></li>
+              <li><a href="#plan">A plan for Playwright’s AI agents</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#collect">Collect, share and check again</a>
+            <ul>
+              <li><a href="#session">Session</a></li>
+              <li><a href="#video">Video</a></li>
+              <li><a href="#package">Package</a></li>
+              <li><a href="#retest">Retest</a></li>
+              <li><a href="#assistant">Let an AI assistant read your packages</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#keys">Keys</a>
+          </li>
+          <li>
+            <a href="#private">What stays private</a>
+          </li>
+        </ul>
+      </nav>
+      <main>
+      <section id="report" aria-labelledby="report-title">
+        <h2 id="report-title">Report a bug</h2>
+        <section id="pick" aria-labelledby="pick-title">
+          <h3 id="pick-title">Pick an element</h3>
+          <p>Find out what an element really looks like: its size, font, colours and spacing.</p>
+          <ol>
+            <li>Open a page and click the whistle icon.</li>
+            <li>Move the pointer. An outline and a label show the element and its size.</li>
+            <li>Click the element. The page doesn’t get that click, so a link doesn’t open.</li>
+          </ol>
+          <p><strong>Example:</strong> you click a button, and the panel says <code>button</code>, <code>69.03 × 36 CSS px</code>. Click a value to copy it. <em>Show all 13 values</em> has the less common ones. Is a small icon inside a button picked, and you want the button? Open <em>More</em> and choose <em>Parent</em>, or press Alt and the up arrow.</p>
+        </section>
+        <section id="expected-value" aria-labelledby="expected-value-title">
+          <h3 id="expected-value-title">Say what it should be</h3>
+          <p>The panel shows each value <em>As is</em>. You add what it should be, and Element Snitch works out the difference.</p>
+          <ol>
+            <li>Pick the element.</li>
+            <li>Type the right value under <em>To be</em>: <code>40</code>, <code>#fff</code>, <code>bold</code>.</li>
+            <li>Is it something else, such as a wrong word? Write it in <em>Expected result in words</em>.</li>
+          </ol>
+          <picture>
+            <source srcset="images/panel-dark.png" media="(prefers-color-scheme: dark)" />
+            <img src="images/panel-light.png" width="370" height="{{panel-height}}" alt="The panel for a picked button. Its height is 36px as is, 40px is typed under To be, and the panel says 4 px smaller than expected." loading="lazy" />
+          </picture>
+          <p><strong>Example:</strong> the button is 36px high and you type <code>40</code>. The panel says “4 px smaller than expected”.</p>
+        </section>
+        <section id="copy" aria-labelledby="copy-title">
+          <h3 id="copy-title">Copy the report</h3>
+          <p>One click gives you a ticket to paste into Jira, GitHub or any other tracker.</p>
+          <ol>
+            <li>Choose <em>Copy report</em>.</li>
+            <li>For another format, choose the arrow next to it. The button remembers your choice.</li>
+          </ol>
+          <p class="example">This is the start of a bug ticket:</p>
+          <pre>## button: height is 36px, should be 40px
+
+### Where
+
+- Element: `button`, 69.03 × 36 CSS px
+
+### Steps to reproduce
+
+1. Open the page in a window of 1280 × 690 CSS px.
+2. Find the `button` at the place given above.
+3. Check its height.
+
+### As is
+
+- height: 36px (4 px smaller than expected)
+
+### To be (expected)
+
+- height: 40px</pre>
+          <dl class="meanings">
+            <dt>Bug ticket</dt><dd>For your tracker. People read it.</dd>
+            <dt>Gherkin</dt><dd>The same bug as Given, When and Then.</dd>
+            <dt>Playwright test</dt><dd>A test that fails until the bug is fixed. <a href="#bug-test">More about it</a>.</dd>
+            <dt>JSON</dt><dd>For programs.</dd>
+            <dt>Prompt for AI</dt><dd>The ticket with a short instruction to find the cause and suggest the smallest fix.</dd>
+          </dl>
+        </section>
+        <section id="similar" aria-labelledby="similar-title">
+          <h3 id="similar-title">Check: Similar</h3>
+          <p>No design to compare with? This check compares the element with the others of its kind on the page.</p>
+          <ol>
+            <li>Pick the element that looks odd.</li>
+            <li>Open <em>Checks</em> and choose <em>Similar</em>.</li>
+            <li>If it’s right about the difference, choose the button under it, such as “Expect height 40px”.</li>
+          </ol>
+          <p class="example">You picked the last of four buttons:</p>
+          <pre>Compared with 3 other visible button elements like it on this page.
+height: 3 of 4 have 40px, this one has 36px.</pre>
+        </section>
+        <section id="accessibility" aria-labelledby="accessibility-title">
+          <h3 id="accessibility-title">Check: Accessibility</h3>
+          <p>Can people read it and press it? This check looks at contrast, missing names, target size and other WCAG rules.</p>
+          <ol>
+            <li>Pick the element.</li>
+            <li>Open <em>Checks</em> and choose <em>Accessibility</em>.</li>
+          </ol>
+          <p class="example">You picked a line of pale grey text:</p>
+          <pre>Serious: Elements must meet minimum color contrast ratio thresholds.
+Contrast is 2.21, needed is 4.5. (color-contrast)</pre>
+          <p>An automatic check finds only some of the problems. Try the page with a keyboard too.</p>
+        </section>
+        <section id="states" aria-labelledby="states-title">
+          <h3 id="states-title">Check: States</h3>
+          <p>Some bugs only show when you use the element. This check records how it looks normally, on hover, with focus, pressed and disabled.</p>
+          <ol>
+            <li>Pick the element, open <em>Checks</em> and choose <em>States</em>.</li>
+            <li>Move the pointer away, then over the element, then press it. The panel ticks each state it has recorded.</li>
+            <li>For the keyboard focus, move the pointer away and choose <em>Show focus</em>.</li>
+            <li>Choose <em>Finish</em>.</li>
+          </ol>
+          <p class="example">A link looks the same with the keyboard on it, so people who use a keyboard can’t see where they are:</p>
+          <pre>Hover: color #006975 → #082637
+Focus: same as normal in the measured properties</pre>
+        </section>
+        <section id="problems" aria-labelledby="problems-title">
+          <h3 id="problems-title">Problems</h3>
+          <p>See console errors and failed requests without opening the console.</p>
+          <ol>
+            <li>Choose <em>Problems</em>, then <em>Watch for problems</em>.</li>
+            <li>Use the page. New problems appear in the list.</li>
+            <li>To catch what goes wrong while the page loads, choose <em>Reload and watch</em>.</li>
+            <li>Choose <em>Copy ticket</em> next to a problem, or <em>Add to session</em>.</li>
+          </ol>
+          <p class="example">You press Pay and nothing happens. The list shows why:</p>
+          <pre>Failed request: POST /api/payment (status 500, 120 ms, at 14:02:31)</pre>
+          <p>It never shows what was sent or received. An error message can still contain private text, so read it before you share it.</p>
+        </section>
+        <section id="more" aria-labelledby="more-title">
+          <h3 id="more-title">Colour, screenshot, test ID and address</h3>
+          <p><em>More</em> has the smaller tools for a picked element.</p>
+          <dl class="meanings">
+            <dt>Pick colour from screen</dt><dd>Reads the colour that is really drawn, for example in a picture or a gradient.</dd>
+            <dt>Take screenshot</dt><dd>A picture of the element, to copy or save next to the ticket.</dd>
+            <dt>Text, test ID, address</dt><dd>They aren’t in a report unless you tick them, because they can be private.</dd>
+          </dl>
+        </section>
+      </section>
+      <section id="scenarios" aria-labelledby="scenarios-title">
+        <h2 id="scenarios-title">Create a test scenario</h2>
+        <section id="scenario" aria-labelledby="scenario-title">
+          <h3 id="scenario-title">Record the steps</h3>
+          <p>Use the page as always, and get the steps written down.</p>
+          <ol>
+            <li>Choose <em>Create a test scenario</em>, then <em>Start recording</em>.</li>
+            <li>Click, fill in fields and choose from lists. Each one becomes a step.</li>
+            <li>Choose <em>Stop</em>. You can change, move, join or remove steps.</li>
+            <li>Choose a format, then <em>Copy</em> or <em>Save file</em>.</li>
+          </ol>
+          <picture>
+            <source srcset="images/scenario-dark.png" media="(prefers-color-scheme: dark)" />
+            <img src="images/scenario-light.png" width="370" height="{{scenario-height}}" alt="A recorded scenario in the panel: a list of steps that can be changed, and an expected result under the last one." loading="lazy" />
+          </picture>
+          <p class="example">You order something on a test page. As a test case:</p>
+          <pre>Test case: Order with a courier
+
+1. Open the page /orders.html
+2. Type &lt;customer&gt; in the "Customer" field
+3. Click the "Order" button
+   Expected: The "Order 17 confirmed" heading is shown</pre>
+          <p>What you type isn’t kept. The step has the field’s name in its place, such as <code>&lt;customer&gt;</code>. On another site or in a new tab, click the icon again to go on.</p>
+          <p>Found a bug on the way? Choose <em>Report a bug</em>. The steps you recorded go into the ticket.</p>
+        </section>
+        <section id="expected" aria-labelledby="expected-title">
+          <h3 id="expected-title">Say what should be true</h3>
+          <p>A test needs more than steps. Add what you expect to see.</p>
+          <ol>
+            <li>While you record, or after it, choose <em>Add expected result</em>.</li>
+            <li>Click the element on the page.</li>
+            <li>Choose what should be true about it.</li>
+          </ol>
+          <picture>
+            <source srcset="images/expected-dark.png" media="(prefers-color-scheme: dark)" />
+            <img src="images/expected-light.png" width="370" height="{{expected-height}}" alt="After a click on a tour in a list, the panel asks: What should be true? The choices are that it is shown, its text, or that the list has 4 items." loading="lazy" />
+          </picture>
+          <p><strong>What you can choose</strong> depends on the element:</p>
+          <dl class="meanings">
+            <dt>It is shown</dt><dd>The heading “Order 17 confirmed” is there.</dd>
+            <dt>Its text</dt><dd>The total says exactly “42.00 €”.</dd>
+            <dt>Its value</dt><dd>A box is ticked, “Courier” is chosen, or a field is empty.</dd>
+            <dt>How many</dt><dd>The list has 4 items.</dd>
+            <dt>Everything in it</dt><dd>The whole section has the same headings, texts and buttons as now.</dd>
+          </dl>
+          <p>Choose the smallest thing that proves the page works. A check of a whole section also fails when somebody changes a word in it.</p>
+        </section>
+        <section id="requests" aria-labelledby="requests-title">
+          <h3 id="requests-title">See how the page talks to its server</h3>
+          <p>Find out which click sent which request, and what came back.</p>
+          <ol>
+            <li>Before <em>Start recording</em>, tick <em>Record the page’s requests to the server too</em>.</li>
+            <li>To see the contents as well, tick <em>With what they send and receive</em>.</li>
+            <li>Record, then choose <em>Stop</em>. Each step lists the requests that followed it.</li>
+            <li>Choose the <em>Requests</em> format to copy them for a developer.</li>
+          </ol>
+          <p class="example">One click on “Order”:</p>
+          <pre>3. Click the "Order" button
+   Request: POST /api/orders: status 201, 11 ms
+      Sent: {"customer":"‹customer›","delivery":"Courier","password":"‹hidden›"}
+      Received: {"id":17,"token":"‹hidden›"}
+   Request: GET /api/orders/17: status 200, 2 ms
+   Page: The "Order 17 confirmed" heading is shown</pre>
+          <p>Passwords, tokens, email addresses and what you typed are replaced. A tool can’t know everything that is private, so read the rest before you share it. Requests are matched to clicks by time, and you can move one that is in the wrong place.</p>
+        </section>
+      </section>
+      <section id="playwright" aria-labelledby="playwright-title">
+        <h2 id="playwright-title">Make Playwright tests</h2>
+        <section id="bug-test" aria-labelledby="bug-test-title">
+          <h3 id="bug-test-title">A bug becomes a test</h3>
+          <p>The test fails while the bug is there. After the fix it passes, and it warns you if the bug comes back.</p>
+          <ol>
+            <li>Pick the element and type what it should be.</li>
+            <li>Choose the arrow next to <em>Copy report</em>, then <em>Copy as Playwright test</em>.</li>
+            <li>Save it as a <code>.spec.ts</code> file in your Playwright project and run it before the fix. It should fail.</li>
+          </ol>
+          <p class="example">The “Pay” button should be 40px high:</p>
+          <pre>test("button \"Pay\": height should be 40px", async ({ page }) =&gt; {
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // 1. Open the page
+  await page.goto("/shop");
+
+  const element = page.getByRole("button", { name: "Pay", exact: true });
+  // Height: as is 32px, to be 40px
+  await expect(element).toHaveCSS("height", "40px");
+});</pre>
+          <p>The test needs to know the page. Tick the page’s address in <em>More</em>, or write the path into the test. It names the element by its label, text or test ID, also when you left those out of the ticket.</p>
+          <p>For many bugs at once, add them to a session, choose the <em>Playwright test</em> format and then <em>Save .spec.ts</em>.</p>
+        </section>
+        <section id="scenario-test" aria-labelledby="scenario-test-title">
+          <h3 id="scenario-test-title">A scenario becomes a test</h3>
+          <p>Get a first draft of the automated test instead of an empty file.</p>
+          <ol>
+            <li>Record a scenario with at least one expected result.</li>
+            <li>Choose the <em>Playwright</em> format and copy it.</li>
+            <li>Fill in the values at the top, because what you typed isn’t kept.</li>
+            <li>Set <code>baseURL</code> in your Playwright settings to the site you test.</li>
+          </ol>
+          <p class="example">The order from above, with its requests:</p>
+          <pre>// 2. Type &lt;customer&gt; in the "Customer" field
+await page.getByLabel("Customer", { exact: true }).fill(customerValue);
+
+// 3. Click the "Order" button
+const answer1 = answerTo(page, "POST", "/api/orders");
+await page.getByRole("button", { name: "Order", exact: true }).click();
+expect((await answer1).status()).toBe(201);
+// Expected: The "Order 17 confirmed" heading is shown
+await expect(page.getByRole("heading", { name: "Order 17 confirmed", exact: true })).toBeVisible();</pre>
+          <p>It’s a draft. An order number is different each time, so correct such parts before you rely on it. If you recorded contents, <em>Use the recorded answers as mocks</em> makes a test that runs without the real server.</p>
+        </section>
+        <section id="plan" aria-labelledby="plan-title">
+          <h3 id="plan-title">A plan for Playwright’s AI agents</h3>
+          <p>Playwright has <a href="https://playwright.dev/docs/test-agents">test agents</a> that write tests from a plan. Element Snitch writes that plan from what you did.</p>
+          <ol>
+            <li>Set up the agents in your project, for example with <code>npx playwright init-agents --loop=claude</code>.</li>
+            <li>Record a scenario, choose the <em>Plan for AI agents</em> format and <em>Save file</em>.</li>
+            <li>Put the file in the <code>specs</code> folder and ask the generator agent to write the test.</li>
+          </ol>
+          <p class="example">A part of the plan:</p>
+          <pre>**Test data:** what the tester typed isn't recorded. Choose a value for each of these, and use the same one everywhere:
+  - `&lt;customer&gt;`
+
+**Steps:**
+  1. Open the page /orders.html
+  2. Type `&lt;customer&gt;` in the "Customer" field
+  3. Click the "Order" button
+    - expect: The "Order 17 confirmed" heading is shown</pre>
+          <p>Does the site need an account? Replace the test data with values that work before you give the plan to the agent.</p>
+        </section>
+      </section>
+      <section id="collect" aria-labelledby="collect-title">
+        <h2 id="collect-title">Collect, share and check again</h2>
+        <section id="session" aria-labelledby="session-title">
+          <h3 id="session-title">Session</h3>
+          <p>Collect findings while you go from page to page, for example in a bug bash.</p>
+          <ol>
+            <li>Choose the arrow next to <em>Copy report</em>, then <em>Add to session</em>.</li>
+            <li>Go on with the next element, also on other pages. The number on the icon counts your findings.</li>
+            <li>Open <em>Session</em>, choose a format and copy everything as one report.</li>
+          </ol>
+          <dl class="meanings">
+            <dt>Light</dt><dd>Findings and nothing else.</dd>
+            <dt>Full</dt><dd>Also watches for problems, takes a picture of each finding and offers a video.</dd>
+            <dt>Customise</dt><dd>You choose what it collects.</dd>
+          </dl>
+          <p><strong>Example:</strong> an hour of testing before a release gives you 12 findings. You copy one report for the team, not 12.</p>
+        </section>
+        <section id="video" aria-labelledby="video-title">
+          <h3 id="video-title">Video</h3>
+          <p>Show a bug that is hard to describe.</p>
+          <ol>
+            <li>In a session, choose <em>Full</em>, then <em>Record video</em>. For a scenario, tick <em>Record a video of the tab too</em>.</li>
+            <li>Chrome asks which tab to record.</li>
+            <li>Choose <em>Stop video</em>, then <em>Watch</em>. It also stops after 5 minutes.</li>
+          </ol>
+          <p>The video shows everything on the tab, also what you type. It has no sound, and it stays on your computer.</p>
+        </section>
+        <section id="package" aria-labelledby="package-title">
+          <h3 id="package-title">Package</h3>
+          <p>Everything in one zip file, to attach to a ticket or send to a developer.</p>
+          <ol>
+            <li>Choose <em>Make a package</em> in the session or under a scenario.</li>
+            <li>Tick what goes in, and look at the files.</li>
+            <li>Save it. Nothing is uploaded.</li>
+          </ol>
+          <p class="example">What can be inside:</p>
+          <pre>report.html        opens offline, with pictures and the video on a timeline
+ticket.md          the bug ticket
+findings.feature   the bugs as Gherkin
+findings.spec.ts   the bugs as Playwright tests
+scenario.spec.ts   the scenario as a Playwright test
+scenario.plan.md   the plan for AI agents
+session.json       for programs, and for Retest
+video.webm</pre>
+          <p>Unzip it before you open <code>report.html</code>, or the video won’t play.</p>
+        </section>
+        <section id="retest" aria-labelledby="retest-title">
+          <h3 id="retest-title">Retest</h3>
+          <p>Check a fix without remembering what you measured.</p>
+          <ol>
+            <li>Open the page with the fix and click the icon.</li>
+            <li>Choose <em>Retest</em> and paste the ticket, the whole session or the content of <code>session.json</code>.</li>
+            <li>Choose <em>Check</em>.</li>
+          </ol>
+          <picture>
+            <source srcset="images/retest-dark.png" media="(prefers-color-scheme: dark)" />
+            <img src="images/retest-light.png" width="370" height="{{retest-height}}" alt="The Retest panel. The button height passes, and the title’s font size fails: it was 18px, now it is 18px, and 20px is expected." loading="lazy" />
+          </picture>
+          <p>Each finding shows Pass, Fail or what a person still has to look at. If the element isn’t found, choose <em>Pick it</em> and click it. A Playwright test can’t be pasted here. Run it in Playwright.</p>
+        </section>
+        <section id="assistant" aria-labelledby="assistant-title">
+          <h3 id="assistant-title">Let an AI assistant read your packages</h3>
+          <p>A small program, called an MCP server, lets an assistant such as Claude read the packages you saved. It only reads, and only in the folder you choose.</p>
+          <ol>
+            <li>Install <a href="https://nodejs.org">Node.js</a> 20 or newer.</li>
+            <li>Download <a href="element-snitch-mcp.mjs" download>element-snitch-mcp.mjs</a> and save your packages in a folder of their own.</li>
+            <li>Add it to your assistant. In Claude Code, run the command below with your own paths.</li>
+          </ol>
+          <p class="example">In a terminal:</p>
+          <pre>claude mcp add --scope user element-snitch -- node /path/to/element-snitch-mcp.mjs /path/to/packages</pre>
+          <p><strong>Then ask, for example:</strong> “Look at finding 2 in my newest Element Snitch session and fix it” or “Add the tests for the findings to our project”.</p>
+          <p>What the assistant reads goes to the company that runs it. Look at a package before you share it. <a href="https://github.com/kostyrko/Element-Snich#let-an-ai-assistant-read-your-packages">Settings for other assistants</a> are on GitHub.</p>
+        </section>
+      </section>
+      <section id="keys" aria-labelledby="keys-title">
+        <h2 id="keys-title">Keys</h2>
+        <dl class="meanings">
+          <dt>Esc</dt><dd>Goes one step back, and then closes Element Snitch.</dd>
+          <dt>Alt and up arrow</dt><dd>Picks the element around this one.</dd>
+          <dt>Alt and down arrow</dt><dd>Goes back to the element inside.</dd>
+        </dl>
+      </section>
+      <section id="private" aria-labelledby="private-title">
+        <h2 id="private-title">What stays private</h2>
+        <p>Everything stays on your computer until you copy it or send a file yourself. There is no account and no server.</p>
+        <ul>
+          <li>A bug ticket has no page text, test ID or address unless you tick them.</li>
+          <li>What you type while recording is never kept.</li>
+          <li>Requests, problems, pictures and video are off until you turn them on.</li>
+          <li>Names of buttons and headings are in scenarios and Playwright tests, so read those before you share them.</li>
+        </ul>
+        <p>What it can’t do is in <a href="https://github.com/kostyrko/Element-Snich#limits">Limits</a> on GitHub.</p>
+      </section>
+      </main>
+    </div>
+
+    <footer>
+      <p>The code is on <a href="https://github.com/kostyrko/Element-Snich">GitHub</a>.</p>
+      <p><a href="https://github.com/kostyrko/Element-Snich/issues">Report a problem</a></p>
+    </footer>
+  </body>
+</html>

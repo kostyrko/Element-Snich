@@ -14,7 +14,11 @@ await cp(join(root, "site"), out, { recursive: true });
 for (const [from, to] of [
   [join(root, "dist/inspector.js"), "inspector.js"],
   [join(root, "dist/axe.js"), "axe.js"],
+  [join(root, "dist/watch-console.js"), "watch-console.js"],
+  [join(root, "dist/watch-requests.js"), "watch-requests.js"],
   [join(root, "dist/axe-LICENSE.txt"), "axe-LICENSE.txt"],
+  [join(root, "dist-mcp/element-snitch-mcp.mjs"), "element-snitch-mcp.mjs"],
+  [join(root, "dist-mcp/LICENSES.txt"), "element-snitch-mcp-LICENSES.txt"],
   [join(font, "files/archivo-latin-wdth-normal.woff2"), "archivo.woff2"],
   [join(font, "LICENSE"), "archivo-LICENSE.txt"],
 ] as const) {
@@ -26,11 +30,13 @@ async function heightOf(picture: string) {
   const png = await readFile(join(root, `site/images/${picture}-light.png`));
   return String(Math.round((png.readUInt32BE(20) / png.readUInt32BE(16)) * 390));
 }
-let page = await readFile(join(out, "index.html"), "utf8");
-for (const picture of ["retest", "similar"]) {
-  page = page.replace(`{{${picture}-height}}`, await heightOf(picture));
+for (const name of ["index.html", "docs.html"]) {
+  let page = await readFile(join(out, name), "utf8");
+  for (const [placeholder, picture = ""] of page.matchAll(/{{(\w+)-height}}/g)) {
+    page = page.replace(placeholder, await heightOf(picture));
+  }
+  await writeFile(join(out, name), page);
 }
-await writeFile(join(out, "index.html"), page);
 
 // Zipped inside a folder, because Chrome runs the extension from the unzipped folder.
 const folder = join(out, "element-snitch");

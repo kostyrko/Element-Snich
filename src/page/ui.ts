@@ -1,10 +1,11 @@
 import { create, createPicture } from "./elements.ts";
+import type { Recorded } from "./report.ts";
 
 /** Drawn as lines in a square of 16. */
 const ICONS = {
   close: "M4 4l8 8M12 4l-8 8",
-  copy: "M6 6h7.5v7.5H6zM3.5 10h-1V2.5H10v1",
-  move: "M5 5L2 8l3 3M11 5l3 3l-3 3M2.5 8h11",
+  move: "M5 4.5L1.5 8L5 11.5M11 4.5L14.5 8L11 11.5M1.5 8h13",
+  down: "M4 6.5l4 4 4-4",
 };
 
 /**
@@ -32,7 +33,7 @@ export function createUi() {
     iconButton(icon: keyof typeof ICONS, label: string, onClick: () => void) {
       const element = button("", onClick, "icon-button quiet");
       element.append(createPicture("icon", 16, [[ICONS[icon]]]));
-      setLabel(element, label);
+      element.ariaLabel = element.title = label;
       return element;
     },
 
@@ -55,19 +56,18 @@ export function createUi() {
   };
 }
 
-function setLabel(element: HTMLElement, label: string) {
-  element.ariaLabel = element.title = label;
-}
-
 /** Moves a panel to the other side, for when it covers the element. */
-export function createMoveButton(ui: Ui, getPanel: () => HTMLElement) {
-  const button = ui.iconButton("move", "Move left", () => {
+export function createMoveButton(ui: Ui, getPanel: () => HTMLElement, isIcon = false) {
+  const onClick = () => {
     const { dataset } = getPanel();
     dataset.side = dataset.side === "left" ? "right" : "left";
     update();
-  });
+  };
+  const button = isIcon ? ui.iconButton("move", "", onClick) : ui.button("", onClick);
   const update = () => {
-    setLabel(button, getPanel().dataset.side === "left" ? "Move right" : "Move left");
+    const label = getPanel()?.dataset.side === "left" ? "Move panel right" : "Move panel left";
+    if (isIcon) button.ariaLabel = button.title = label;
+    else button.textContent = label;
   };
   return { button, update };
 }
@@ -79,6 +79,24 @@ export function createCheckbox(text = "") {
   input.type = "checkbox";
   const label = create("span", "", text);
   return { input, label, element: create("label", "check", input, label) };
+}
+
+/** Lets the tester put the steps they recorded in a ticket. */
+export function createStepsChoice() {
+  const { input, label, element } = createCheckbox();
+  let recorded: Recorded | undefined;
+  element.hidden = true;
+  return {
+    element,
+    offer(next: Recorded, isChosen: boolean) {
+      const { steps } = next;
+      recorded = steps.length > 0 ? next : undefined;
+      element.hidden = steps.length === 0;
+      if (isChosen || steps.length === 0) input.checked = isChosen;
+      label.textContent = `Put the recorded steps (${steps.length}) in the ticket`;
+    },
+    chosen: () => (input.checked ? recorded : undefined),
+  };
 }
 
 export function createSelect(name: string, options: string[]) {

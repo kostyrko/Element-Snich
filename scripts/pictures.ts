@@ -46,16 +46,14 @@ for (const colorScheme of ["light", "dark"] as const) {
   await click("Session (0)");
   await panel.getByLabel(/^Save the page address/).check();
   await pick(".sample li:last-child button");
+  await click("Checks");
   await click("Similar");
   await click("Expect height 40px");
-  // Keeps the panel's top in the picture, and the pointer and focus out of it.
-  await panel.locator(".body").evaluate((body) => body.scrollTo(0, 0));
-  await panel.getByRole("button", { name: "Similar" }).focus();
-  await take("similar");
+  await take("panel");
+  await click("More ways to copy");
   await click("Add to session");
   await pick(".sample h3");
-  await click("Expect font size");
-  await page.keyboard.type("20");
+  await panel.getByLabel("Expected font size").fill("20");
   await click("Add to session");
   await click("Session (2)");
   await click("Copy session (2)");
@@ -66,8 +64,20 @@ for (const colorScheme of ["light", "dark"] as const) {
   await panel.getByLabel("Paste an earlier report").fill(report);
   await click("Check");
   await panel.getByLabel("Paste an earlier report").evaluate((field) => field.scrollTo(0, 0));
-  await panel.getByText("Pass", { exact: false }).first().waitFor();
+  await panel.getByText("Pass: 1").waitFor();
   await take("retest");
+
+  await click("Retest");
+  await click("Create a test scenario");
+  await click("Start recording");
+  await page.locator(".sample li:last-child button").click();
+  await click("Add expected result");
+  await pick(".sample li:first-child span");
+  await panel.getByText("What should be true?").waitFor();
+  await take("expected");
+  await click("The list has 4 items");
+  await click("Stop");
+  await take("scenario");
   await context.close();
 }
 await browser.close();

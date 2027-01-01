@@ -18,6 +18,8 @@ export interface RetestItem {
   address?: string;
   /** Values that were seen to change when the pointer left. */
   hoverValues?: ValueName[];
+  /** For a finding about the whole page. */
+  problem?: string;
 }
 
 /** With the finding's number in the report. */
@@ -25,11 +27,12 @@ export type NumberedItem = RetestItem & { number: number };
 
 // Text copied from a rendered page has lost the backticks.
 const LINE = /Retest data: `?(\[[^\n]*\])/g;
-const MAX_LENGTH = 1_000_000;
+/** More than a package can have in its session.json. */
+export const MAX_LENGTH = 10_000_000;
 const MAX_ITEMS = 500;
 
-const isWorthRetesting = ({ note, expected }: RetestItem) =>
-  note !== "" || Object.keys(expected).length > 0;
+const isWorthRetesting = ({ note, expected, problem }: RetestItem) =>
+  problem !== undefined || note !== "" || Object.keys(expected).length > 0;
 
 /** One line for the end of a Markdown report. Tables can't be read back once a tool reformats them. */
 export function writeRetestLine(items: RetestItem[]): string[] {
@@ -90,6 +93,7 @@ function readItem(data: unknown): RetestItem[] {
       expected: wanted,
       before: measured,
       ...(typeof data.address === "string" ? { address: data.address } : {}),
+      ...(typeof data.problem === "string" ? { problem: data.problem } : {}),
       hoverValues: VALUE_NAMES.filter(
         (name) => Array.isArray(data.hoverValues) && data.hoverValues.includes(name),
       ),

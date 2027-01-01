@@ -124,7 +124,7 @@
   bottom: 16px;
   display: flex;
   flex-direction: column;
-  width: min(388px, calc(100vw - 32px));
+  width: min(368px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   overflow: hidden;
   color: var(--ink);
@@ -148,7 +148,7 @@
   flex-shrink: 0;
   gap: 8px;
   align-items: center;
-  padding: 12px 14px;
+  padding: 14px 18px;
 }
 
 .header {
@@ -157,7 +157,64 @@
 
 .footer {
   flex-wrap: wrap;
+  padding-top: 10px;
+}
+
+.pick-view .footer {
+  padding-top: 14px;
   border-top: 1px solid var(--line);
+}
+
+/* The main button and the small one that opens the other choices. */
+.split {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+}
+
+.menu {
+  display: grid;
+  flex-basis: 100%;
+  padding: 6px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+
+.tabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  margin: 0 18px 10px;
+  padding: 3px;
+  background: var(--soft);
+  border-radius: 11px;
+}
+
+.tab {
+  flex: 1;
+  min-height: 30px;
+  color: var(--quiet);
+  background: none;
+}
+
+.button.tab {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 8px;
+  white-space: normal;
+}
+
+.tab[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--line);
+}
+
+.part {
+  display: grid;
+  /* Never wider than the panel. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
 
 .logo {
@@ -171,7 +228,7 @@
   display: grid;
   gap: 18px;
   min-height: 0;
-  padding: 4px 14px 16px;
+  padding: 4px 18px 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -241,8 +298,22 @@
   border-color: var(--ink);
 }
 
+.primary[aria-expanded="true"] {
+  color: var(--on-accent);
+}
+
 .footer .primary {
   flex: 1;
+}
+
+.split .primary {
+  min-height: 42px;
+  border-radius: 11px 3px 3px 11px;
+}
+
+.split .primary:last-child {
+  flex: 0 0 44px;
+  border-radius: 3px 11px 11px 3px;
 }
 
 /* Actions that repeat in every row stay in the background. */
@@ -254,6 +325,15 @@
 .quiet:hover {
   background: var(--soft);
   border-color: transparent;
+}
+
+.menu .quiet {
+  color: var(--ink);
+  text-align: left;
+}
+
+.menu .quiet[aria-current="true"]::after {
+  content: " ✓" / "";
 }
 
 .icon-button {
@@ -295,28 +375,41 @@
 }
 
 .notice {
+  display: flex;
   flex-shrink: 0;
-  margin: 0;
-  padding: 10px 14px;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 18px 0;
+  padding: 6px 6px 6px 12px;
+  border-radius: 11px;
   color: var(--warn);
   background: var(--warn-paper);
   font-size: 13px;
 }
 
+.notice .button {
+  flex-shrink: 0;
+}
+
 .body .notice {
-  border-radius: 10px;
+  margin: 0;
 }
 
 .note-label {
   display: grid;
   gap: 6px;
-  font-weight: 650;
+  color: var(--quiet);
 }
 
 .note {
   width: 100%;
-  font-weight: 400;
+  max-height: 160px;
   resize: vertical;
+}
+
+.element-view .note {
+  field-sizing: content;
 }
 
 .group {
@@ -325,39 +418,53 @@
   font-weight: 650;
 }
 
-.group + .buttons {
-  margin-top: 8px;
+.values {
+  display: grid;
+  gap: 6px;
 }
 
+.values > .quiet {
+  justify-self: start;
+  margin-left: -11px;
+}
+
+.columns,
 .row {
   display: grid;
-  grid-template-columns: 100px 1fr auto auto;
-  gap: 4px 2px;
+  grid-template-columns: 92px 1fr 112px;
+  gap: 2px 8px;
   align-items: center;
-  min-height: 34px;
-  margin-right: -8px;
 }
 
-.row + .row {
-  border-top: 1px solid var(--line);
-}
-
-.row .button {
-  min-height: 28px;
-  padding-block: 2px;
-}
-
-.row .icon-button {
-  width: 28px;
-  padding: 0;
-}
-
+.columns,
 .label {
   color: var(--quiet);
 }
 
+/* In line with the text in the fields below it. */
+.columns span {
+  padding-left: 9px;
+  font-size: 13px;
+}
+
+/* A click copies it. */
 .value {
+  justify-self: start;
+  padding: 4px 8px;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.value:hover {
+  background: var(--soft);
+}
+
+.row .field {
+  width: 100%;
+  min-width: 0;
 }
 
 .swatch {
@@ -371,25 +478,12 @@
   forced-color-adjust: none;
 }
 
-.expectation {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: 100px 1fr;
-  gap: 4px 2px;
-  align-items: center;
-  padding: 0 8px 8px 0;
-  color: var(--quiet);
-}
-
-.expectation .field {
-  min-width: 0;
-}
-
 .result {
-  grid-column: 2;
-  color: var(--warn);
+  grid-column: 2 / -1;
+  color: var(--bad);
   font-size: 13px;
   font-weight: 600;
+  text-align: right;
 }
 
 .result.good {
@@ -437,11 +531,20 @@ summary {
   display: grid;
   flex-shrink: 0;
   gap: 8px;
-  padding: 0 14px 14px;
+  padding: 0 18px 14px;
 }
 
-.wide {
-  grid-column: 3 / -1;
+.card {
+  display: grid;
+  width: 100%;
+  padding: 10px 14px;
+  text-align: left;
+  white-space: normal;
+}
+
+.result-box .button {
+  text-align: left;
+  white-space: normal;
 }
 
 .result-box {
@@ -455,6 +558,10 @@ summary {
 
 .result-box .button:not(.primary) {
   background: var(--paper);
+}
+
+.step .buttons .button {
+  padding: 5px 7px;
 }
 
 .lines,
@@ -478,8 +585,193 @@ summary {
   border-top: 1px solid var(--line);
 }
 
-.findings .buttons {
+.findings .buttons,
+.more-buttons {
   margin-top: 8px;
+}
+
+.plain {
+  padding-left: 0;
+  list-style: none;
+}
+
+/* Something on the page needs attention. */
+.alert,
+.count {
+  color: var(--bad);
+}
+
+.count {
+  margin-left: 6px;
+  font-weight: 700;
+}
+
+.pick-view .body .tabs {
+  margin: 0;
+}
+
+.pick-view .purpose {
+  margin-bottom: 12px;
+}
+
+.buttons + .check {
+  margin-top: 12px;
+}
+
+/* A red dot, as on a recorder. */
+.recording {
+  margin: 0;
+  font-weight: 650;
+}
+
+.recording::before {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  background: var(--bad);
+  border-radius: 50%;
+  content: "";
+}
+
+.video {
+  flex: none;
+  padding: 0 18px 12px;
+}
+
+.video p {
+  margin: 0 0 6px;
+}
+
+.video.is-short {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.video.is-short p {
+  margin: 0;
+}
+
+.scenario {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 2px 6px;
+  align-items: baseline;
+}
+
+.step .buttons {
+  grid-column: 2;
+}
+
+/* Only the step that the tester is working on has its buttons. */
+.step:not(:focus-within) .buttons {
+  display: none;
+}
+
+.step .note {
+  field-sizing: content;
+  resize: none;
+}
+
+.step-label {
+  color: var(--quiet);
+}
+
+.step.expected {
+  grid-template-columns: 24px 66px minmax(0, 1fr);
+}
+
+.step.expected .step-label {
+  grid-column: 2;
+  color: var(--good);
+  font-weight: 600;
+}
+
+.step.expected .buttons {
+  grid-column: 3;
+}
+
+.mocks {
+  flex: none;
+  padding: 8px 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.mocks + .footer {
+  border-top: 0;
+}
+
+.mocks[hidden] + .footer {
+  border-top: 1px solid var(--line);
+}
+
+.flow {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.flow:empty {
+  display: none;
+}
+
+.flow-title {
+  max-width: 100%;
+  min-height: 0;
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.flow-entry {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+
+.flow-entry p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.flow-entry pre {
+  margin: 0;
+}
+
+.flow-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.long {
+  max-height: 96px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .unnumbered {
@@ -512,6 +804,11 @@ summary {
   color: var(--quiet);
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+
+.card .hint {
+  margin: 0;
+  font-weight: 400;
 }
 
 .screenshot {
@@ -550,6 +847,12 @@ summary {
     color: GrayText;
     border-color: GrayText;
   }
+
+  .tab[aria-pressed="true"] {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
 }
 
 /* A low window, or a page at a high zoom: everything scrolls together. */
@@ -561,5 +864,19 @@ summary {
   .body {
     flex-shrink: 0;
     overflow: visible;
+  }
+
+  /* The main button, its menu and its messages stay in sight. */
+  .element-view .footer {
+    position: sticky;
+    bottom: 0;
+    background: var(--paper);
+  }
+}
+
+@media (width < 400px) {
+  .columns,
+  .row {
+    grid-template-columns: 80px 1fr 88px;
   }
 }

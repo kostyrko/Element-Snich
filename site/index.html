@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Element Snitch: click an element, copy a bug report</title>
+    <title>Element Snitch: Bug Reports &amp; Test Scenarios</title>
     <meta
       name="description"
-      content="A Chrome extension for testers. Click an element and copy its real size, colours and spacing, what they should be, and how far off they are."
+      content="A Chrome extension for testers. Click an element and copy its real size, colours and spacing, what they should be, and how far off they are. Or use the page and get a test scenario."
     />
     <link rel="icon" href="icon.png" />
     <link rel="stylesheet" href="style.css" />
@@ -20,15 +20,15 @@
         <a class="logo" href="./"><img src="icon.png" alt="" width="36" height="36" />Element Snitch</a>
         <nav aria-label="Main">
           <a href="#questions">What it answers</a>
-          <a href="#use">How to use it</a>
+          <a href="docs.html">Documentation</a>
           <a href="#install">Install</a>
           <a href="https://github.com/kostyrko/Element-Snich">GitHub</a>
         </nav>
       </div>
       <div class="hero" id="content" tabindex="-1">
-        <h1>Click an element, copy a bug report</h1>
+        <h1>Spot&nbsp;it, click&nbsp;it, report&nbsp;it.</h1>
         <p class="lead">
-          Element Snitch is a Chrome extension for testers. The report shows the element’s real size, colours and spacing, what they should be, and the difference.
+          Element Snitch turns what you see on a page into a clear bug report or a test scenario, ready to paste into your tracker. It’s a Chrome extension for testers.
         </p>
         <p class="actions">
           <a class="button" href="#install">Install it in Chrome</a>
@@ -49,16 +49,16 @@
           <ol>
             <li>
               <strong>One button doesn’t match the others.</strong>
-              Click the last <em>Add</em> button, then choose <em>Similar</em>.
+              Click the last <em>Add</em> button, then choose <em>Checks</em> and <em>Similar</em>.
             </li>
             <li>
               <strong>One line is hard to read.</strong>
               Choose <em>Pick again</em>, click “Free cancellation”, then choose
-              <em>Accessibility</em>.
+              <em>Checks</em> and <em>Accessibility</em>.
             </li>
             <li>
               <strong>The title should be 20 px.</strong>
-              Choose <em>Pick again</em>, click “Harbour tours”, then choose <em>Expect</em> next to <em>Font size</em> and type 20.
+              Choose <em>Pick again</em>, click “Harbour tours”, then type 20 next to <em>Font size</em>, under <em>To be</em>.
               Then choose <em>Copy report</em>.
             </li>
           </ol>
@@ -115,6 +115,48 @@
             </dd>
           </div>
           <div>
+            <dt>Did something fail behind the page?</dt>
+            <dd>
+              <strong>Problems</strong> lists console errors and failed requests, so you don’t need
+              to open the console. It is off until you turn it on.
+            </dd>
+          </div>
+          <div>
+            <dt>How do we test this again?</dt>
+            <dd>
+              <strong>Create a test scenario</strong> turns your clicks and filled fields into steps.
+              Copy them as a numbered test case or as Gherkin. What you type isn’t kept.
+            </dd>
+          </div>
+          <div>
+            <dt>Can it become an automated test?</dt>
+            <dd>
+              Copy a bug or a scenario as a draft of a <strong>Playwright test</strong>. The test for a bug
+              fails until the bug is fixed, and then warns you if it comes back.
+            </dd>
+          </div>
+          <div>
+            <dt>Which click led to which request?</dt>
+            <dd>
+              A scenario can also record what the page sent to its server, what came back and what the page
+              then showed. It’s off until you turn it on.
+            </dd>
+          </div>
+          <div>
+            <dt>Can I send all of it at once?</dt>
+            <dd>
+              <strong>Make a package</strong> saves one zip file with a report that opens offline,
+              the tickets, the scenario, pictures and a video of the tab. You choose what goes in, and nothing is uploaded.
+            </dd>
+          </div>
+          <div>
+            <dt>Can my AI assistant use it?</dt>
+            <dd>
+              A small <a href="docs.html#assistant">MCP server</a>
+              lets it read the packages you saved, in one folder that you choose. It only reads.
+            </dd>
+          </div>
+          <div>
             <dt>Is it really fixed?</dt>
             <dd>
               <strong>Retest</strong> reads the report you copied, finds the elements again and shows
@@ -125,7 +167,7 @@
             <dt>What did we find today?</dt>
             <dd>
               <strong>Session</strong> collects findings while you move from page to page, for example
-              in a bug bash. Copy them all as one report.
+              in a bug bash. Copy them all as one report, or save them as a Gherkin <code>.feature</code> file.
             </dd>
           </div>
         </dl>
@@ -144,29 +186,30 @@
             <li>
               <h3>Say what it should be</h3>
               <p>
-                Choose <em>Expect</em> next to a value, or write it in your own words. Run a check if
-                you aren’t sure what’s wrong.
+                The panel shows each value <em>as is</em>. Type the right one next to it, or describe it
+                in words. Not sure what’s wrong? Open <em>Checks</em>.
               </p>
             </li>
             <li>
               <h3>Copy the report</h3>
               <p>
-                Paste it in a ticket as Markdown, or take a prompt for an AI assistant, or JSON. To
-                collect several first, choose <em>Add to session</em>.
+                You get a bug ticket to paste. The arrow next to the button has Gherkin, a Playwright test, JSON,
+                a prompt for an AI assistant, and <em>Add to session</em> to collect several first.
               </p>
             </li>
             <li>
               <h3>Retest the fix</h3>
               <p>Paste the report in <em>Retest</em> and see what passes.</p>
             </li>
+            <li class="more"><a href="docs.html">Read about every tool, with examples</a></li>
           </ol>
           <picture>
-            <source srcset="images/similar-dark.png" media="(prefers-color-scheme: dark)" />
+            <source srcset="images/panel-dark.png" media="(prefers-color-scheme: dark)" />
             <img
-              src="images/similar-light.png"
-              width="390"
-              height="{{similar-height}}"
-              alt="The panel for a picked button. The Similar check says that 3 of 4 buttons are 40px high and this one is 36px."
+              src="images/panel-light.png"
+              width="370"
+              height="{{panel-height}}"
+              alt="The panel for a picked button. Its height is 36px as is, 40px is typed under To be, and the panel says 4 px smaller than expected."
               loading="lazy"
             />
           </picture>
@@ -177,29 +220,32 @@
         <div>
           <h2 id="report-title">What the developer gets</h2>
           <p>
-            Facts instead of an opinion: what it is, what it should be and the difference. No more
-            “which button?” and “what size was it for you?”.
+            A bug ticket like the one you would write yourself: where it is, the steps, <strong>as is</strong> and <strong>to be</strong>.
           </p>
           <p>
-            The full report also has the spacing, the borders, the window size and the element’s place
-            on the page.
+            The full report also has the element’s place on the page, the browser, the window size, the check results and all measured values.
           </p>
         </div>
         <pre>
-## 1. button: height 4 px smaller than expected
+## 1. button: height is 36px, should be 40px
 
-- Element: `button`
-- Size: 69.03 × 36 CSS px
-- Viewport: 1280 × 690 CSS px
+### Where
 
-| Property | Measured | Expected | Result |
-| --- | --- | --- | --- |
-| height | 36px | 40px | 4 px smaller than expected |
+- Element: `button`, 69.03 × 36 CSS px
 
-### Similar elements
+### Steps to reproduce
 
-- Compared with 3 other visible button elements like it on this page.
-- height: 3 of 4 have 40px, this one has 36px.</pre>
+1. Open the page in a window of 1280 × 690 CSS px.
+2. Find the `button` at the place given above.
+3. Check its height.
+
+### As is
+
+- height: 36px (4 px smaller than expected)
+
+### To be (expected)
+
+- height: 40px</pre>
       </section>
 
       <section class="split" aria-labelledby="retest-title">
@@ -218,7 +264,7 @@
           <source srcset="images/retest-dark.png" media="(prefers-color-scheme: dark)" />
           <img
             src="images/retest-light.png"
-            width="390"
+            width="370"
             height="{{retest-height}}"
             alt="The Retest panel. The button height passes, and the title’s font size fails: it was 18px, now it is 18px, and 20px is expected."
             loading="lazy"
@@ -279,6 +325,7 @@
 
     <footer>
       <p>The code is on <a href="https://github.com/kostyrko/Element-Snich">GitHub</a>.</p>
+      <p><a href="docs.html">Documentation</a></p>
       <p><a href="https://github.com/kostyrko/Element-Snich/issues">Report a problem</a></p>
     </footer>
   </body>

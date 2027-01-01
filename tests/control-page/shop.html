@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shop</title>
+    <link rel="stylesheet" href="shop.css" />
+  </head>
+  <body>
+    <h1>Pay for your order</h1>
+    <form action="/paid.html">
+      <label>Email <input id="email" name="email" type="email" /></label>
+      <!-- Not type="password", because Chrome would ask to save it, on top of our panel. -->
+      <label for="password">Password</label>
+      <input id="password" type="text" />
+      <label>
+        Delivery
+        <select id="delivery"><option>Post</option><option>Courier</option></select>
+      </label>
+      <label><input id="terms" type="checkbox" /> I accept the terms</label>
+      <button id="apply" type="button"><span>Apply code</span></button>
+      <button id="pay" type="submit">Pay</button>
+    </form>
+    <p id="text">Some text that nobody needs to click.</p>
+    <div class="card" id="card">Gift card</div>
+    <a href="/paid.html" id="terms-link">Terms</a>
+  </body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Make a package, Element Snitch</title>
+    <link rel="icon" href="icons/32.png" />
+    <link rel="stylesheet" href="package.css" />
+  </head>
+  <body>
+    <header>
+      <img src="icons/48.png" alt="" width="36" height="36" />
+      <div>
+        <h1>Make a package</h1>
+        <p>One zip file to attach to a ticket or send. Nothing is uploaded.</p>
+      </div>
+    </header>
+    <main hidden>
+      <section>
+        <h2>What goes in</h2>
+        <div id="parts"></div>
+        <button id="save" type="button">Save package</button>
+        <p id="status" role="status"></p>
+      </section>
+      <section>
+        <h2>Look before you share it</h2>
+        <p class="hint">
+          Passwords and tokens are hidden in texts, but no tool recognises everything that is private.
+          Nothing is hidden in the video and in the pictures. Steps inside a finding can name requests.
+        </p>
+        <!-- biome-ignore lint/a11y/useMediaCaption: the recording has no sound. -->
+        <video id="video" controls hidden></video>
+        <div id="files"></div>
+      </section>
+    </main>
+    <p id="empty" hidden>
+      There is nothing to pack yet. Add a finding to the session, record a scenario, or record a
+      video.
+    </p>
+    <script src="package.js"></script>
+  </body>
+</html>

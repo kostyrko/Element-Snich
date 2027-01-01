@@ -7,61 +7,64 @@ import {
   type Check,
   compare,
   type Expectation,
-  FORMATS,
-  type Format,
   line,
   passes,
   type Report,
+  readable,
   sizeOf,
-  withAlpha,
+  toHex,
 } from "./report.ts";
+import { FORMATS, type Format } from "./report-formats.ts";
+import type { Target } from "./scenario.ts";
+import { currentAddress } from "./session.ts";
 import type { Difference } from "./similar.ts";
 import type { Snapshot, ValueName } from "./snapshot.ts";
 import { STATES, type StateName } from "./states.ts";
-import { createCheckbox, createMoveButton, createSelect, type Ui } from "./ui.ts";
+import { createCheckbox, createMoveButton, createStepsChoice, type Ui } from "./ui.ts";
 
-const GROUPS: [string, [ValueName, string][]][] = [
-  [
-    "Typography",
-    [
-      ["font-size", "Font size"],
-      ["line-height", "Line height"],
-      ["font-weight", "Font weight"],
-      ["font-family", "Font"],
-    ],
-  ],
-  [
-    "Colour",
-    [
-      ["color", "Text"],
-      ["background-color", "Background"],
-    ],
-  ],
-  [
-    "Size",
-    [
-      ["width", "Width"],
-      ["height", "Height"],
-    ],
-  ],
-  [
-    "Spacing",
-    [
-      ["padding", "Padding"],
-      ["margin", "Margin"],
-    ],
-  ],
-  [
-    "Border",
-    [
-      ["border-width", "Border width"],
-      ["border-style", "Border style"],
-      ["border-color", "Border colour"],
-    ],
-  ],
+/** In the order of the panel. The first ones are always shown, the others on request. */
+const LABELS: [ValueName, string][] = [
+  ["height", "Height"],
+  ["font-size", "Font size"],
+  ["color", "Text colour"],
+  ["background-color", "Background"],
+  ["width", "Width"],
+  ["padding", "Padding"],
+  ["margin", "Margin"],
+  ["font-family", "Font"],
+  ["font-weight", "Font weight"],
+  ["line-height", "Line height"],
+  ["border-width", "Border width"],
+  ["border-style", "Border style"],
+  ["border-color", "Border colour"],
 ];
+const ALWAYS_SHOWN = LABELS.slice(0, 4).map(([name]) => name);
 
-export type CheckName = "Similar" | "Accessibility" | "States";
+const CHECK_HINTS = {
+  Problems: "Did the page report errors or failed requests?",
+  Similar: "Is it different from others like it?",
+  Accessibility: "Can people read it and press it?",
+  States: "Does it change on hover, focus or press?",
+};
+
+const WRITE_PATH = "Write the page's path in it, or include the page address in More.";
+
+const TABS = ["Values", "Checks", "More"] as const;
+type Tab = (typeof TABS)[number];
+
+/** What the main button does. It remembers the last choice. */
+const ADD = "Add to session";
+export type Choice = Format | typeof ADD;
+const CHOICES: Record<Choice, { menu: string; button: string }> = {
+  "Bug ticket": { menu: "Copy as bug ticket", button: "Copy report" },
+  Gherkin: { menu: "Copy as Gherkin", button: "Copy as Gherkin" },
+  "Playwright test": { menu: "Copy as Playwright test", button: "Copy Playwright test" },
+  JSON: { menu: "Copy as JSON", button: "Copy as JSON" },
+  "Prompt for AI": { menu: "Copy as prompt for AI", button: "Copy AI prompt" },
+  [ADD]: { menu: ADD, button: ADD },
+};
+
+export type CheckName = keyof typeof CHECK_HINTS;
 
 export interface ElementActions {
   parent: () => void;
@@ -70,6 +73,7 @@ export interface ElementActions {
   pickAgain: () => void;
   close: () => void;
   addToSession: () => void;
+  saveChoice: (choice: Choice) => void;
   /** Runs a check, which then calls showResult. */
   check: (name: CheckName) => void;
   closeCheck: (name: CheckName) => void;
@@ -88,6 +92,7 @@ export interface Selection {
   /** What the tester typed for this element's values. The view keeps it up to date. */
   typed: Map<ValueName, string>;
   testId: string | undefined;
+  target: Target;
   text: string | undefined;
   notice: string;
   /** Values that changed when the pointer left the element. */
@@ -103,17 +108,23 @@ function createSwatch(colour: string) {
   return swatch;
 }
 
-/** The value in words, with a swatch in front of a single colour. */
+/** The value as people write it, with a swatch in front of a single colour. */
 function describeValue(name: ValueName, value: string) {
   const isColour = name.endsWith("color") && CSS.supports("color", value);
-  return [...(isColour ? [createSwatch(value)] : []), withAlpha(value)];
+  return [...(isColour ? [createSwatch(value)] : []), readable(value)];
 }
+
+const count = (number: number, noun: string) =>
+  number === 0 ? [] : [`${number} ${noun}${number === 1 ? "" : "s"}`];
 
 /** The view is built once and then updated, so the tester keeps focus and typed text. */
 export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActions) {
   let selection: Selection | undefined;
   let screenColour = "";
   let isCopied = false;
+  let problemCount: number | undefined;
+  let choice: Choice = "Bug ticket";
+  let showsAll = false;
 
   const name = create("h2", "name");
   name.id = "name";
@@ -121,51 +132,119 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
   const child = ui.button("Back to child", actions.child);
   const refresh = ui.button("Refresh values", actions.refresh);
   const move = createMoveButton(ui, () => element);
-  const notice = create("p", "notice");
+  const noticeText = create("span");
+  const notice = create("p", "notice", noticeText, refresh);
   const note = create("textarea", "field note");
-  note.rows = 2;
+  note.rows = 1;
 
   const checks = {
     Similar: createCheck("Similar"),
     Accessibility: createCheck("Accessibility"),
     States: createCheck("States"),
+    Problems: createCheck("Problems"),
   };
   const allChecks = Object.values(checks);
 
-  const rows = new Map(
-    GROUPS.flatMap(([, values]) => values).map(([key, label]) => [key, createRow(key, label)]),
+  const rows = new Map(LABELS.map(([key, label]) => [key, createRow(key, label)]));
+  const showAll = ui.button(
+    "",
+    () => {
+      showsAll = !showsAll;
+      showRows();
+    },
+    "quiet",
   );
-  const colour = create("span", "value");
+  const colour = create("span");
   const colourRow = create(
     "div",
-    "row",
-    create("span", "label", "On screen"),
+    "buttons more-buttons",
+    ui.button("Pick colour from screen", actions.pickColour),
     colour,
-    ui.button("Pick from screen", actions.pickColour, "wide quiet"),
   );
   // Chrome only offers it on secure pages.
   colourRow.hidden = !("EyeDropper" in globalThis);
 
   const text = createCheckbox();
   const testId = createCheckbox();
+  const address = createCheckbox();
+  const steps = createStepsChoice();
   const picture = create("div", "picture");
-  const extras = create(
-    "details",
-    "",
-    create("summary", "", "Add to report"),
-    text.element,
-    testId.element,
-    ui.button("Take screenshot", actions.screenshot),
-    picture,
-  );
   const report = create("textarea", "field report");
   report.readOnly = true;
   report.ariaLabel = "Report preview";
   const preview = create("details", "", create("summary", "", "Preview report"), report);
-  const format = createSelect("Format", Object.keys(FORMATS));
   const status = create("p", "status");
   const probe = create("div");
   probe.hidden = true;
+
+  const mainButton = ui.button("", () => run(choice), "primary");
+  const menuButton = ui.iconButton("down", "More ways to copy", () =>
+    openMenu(menuButton.ariaExpanded !== "true"),
+  );
+  menuButton.classList.replace("quiet", "primary");
+  const choiceButtons = (Object.keys(CHOICES) as Choice[]).map((option) => ({
+    option,
+    button: ui.button(
+      CHOICES[option].menu,
+      () => {
+        setChoice(option);
+        actions.saveChoice(option);
+        openMenu(false);
+        mainButton.focus();
+        run(option);
+      },
+      "quiet",
+    ),
+  }));
+  const menu = create("div", "menu", ...choiceButtons.map(({ button }) => button));
+
+  const parts: Record<Tab, HTMLElement> = {
+    Values: create(
+      "div",
+      "part",
+      create(
+        "div",
+        "values",
+        create(
+          "div",
+          "columns",
+          create("span"),
+          create("span", "", "As is"),
+          create("span", "", "To be"),
+        ),
+        ...[...rows.values()].map((valueRow) => valueRow.element),
+        showAll,
+      ),
+      create("label", "note-label", "Expected result in words", note),
+    ),
+    Checks: create(
+      "div",
+      "part",
+      ...allChecks.map(({ button, result }) => create("div", "", button, result)),
+    ),
+    More: create(
+      "div",
+      "part",
+      create("div", "buttons", parent, child, move.button),
+      create(
+        "div",
+        "",
+        create("h3", "group", "Add to report"),
+        text.element,
+        testId.element,
+        address.element,
+        steps.element,
+        colourRow,
+      ),
+      create("div", "", ui.button("Take screenshot", actions.screenshot), picture),
+      preview,
+    ),
+  };
+  const tabs = TABS.map((tab) => ({ tab, button: ui.button(tab, () => showTab(tab), "tab") }));
+
+  const tabBar = create("div", "tabs", ...tabs.map(({ button }) => button));
+  tabBar.role = "group";
+  tabBar.ariaLabel = "Parts of the panel";
 
   const element = create(
     "section",
@@ -175,34 +254,11 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       "header",
       createPicture("logo", 32, LOGO),
       name,
-      ui.button("Pick again", actions.pickAgain),
-      move.button,
+      ui.button("Pick again", actions.pickAgain, "quiet"),
       ui.iconButton("close", "Close", actions.close),
     ),
-    create(
-      "div",
-      "body",
-      create("div", "buttons", parent, child, refresh),
-      create("label", "note-label", "Expected result", note),
-      create(
-        "section",
-        "",
-        create("h3", "group", "Check"),
-        create("div", "buttons", ...allChecks.map(({ button }) => button)),
-        ...allChecks.map(({ result }) => result),
-      ),
-      ...GROUPS.map(([title, values]) =>
-        create(
-          "section",
-          "",
-          create("h3", "group", title),
-          ...values.flatMap(([key]) => rows.get(key)?.element ?? []),
-          ...(title === "Colour" ? [colourRow] : []),
-        ),
-      ),
-      extras,
-      preview,
-    ),
+    tabBar,
+    create("div", "body", ...Object.values(parts)),
     // Outside the part that scrolls, so that it can't be missed. Below it, so that buttons don't
     // move away from the pointer when it appears.
     notice,
@@ -211,9 +267,8 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       "footer",
       // Above the buttons, so that they stay where they are when a message appears.
       status,
-      format,
-      ui.button("Add to session", actions.addToSession),
-      ui.button("Copy report", copyReport, "primary"),
+      menu,
+      create("div", "split", mainButton, menuButton),
     ),
     probe,
   );
@@ -225,13 +280,55 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     ui.button("Finish", actions.finishStates, "primary"),
   ];
 
+  function showTab(tab: Tab) {
+    for (const option of tabs) {
+      parts[option.tab].hidden = option.tab !== tab;
+      option.button.ariaPressed = String(option.tab === tab);
+    }
+    // Nobody can see the result now, so its marks on the page and a recording end too.
+    if (tab !== "Checks") for (const box of allChecks) closeCheck(box.name);
+  }
+
+  /** The most used values, and those that the tester filled in. */
+  function showRows() {
+    for (const [key, { element: row, input }] of rows) {
+      row.hidden = !showsAll && !ALWAYS_SHOWN.includes(key) && input.value === "";
+    }
+    showAll.textContent = showsAll ? "Show fewer" : `Show all ${LABELS.length} values`;
+    showAll.ariaExpanded = String(showsAll);
+  }
+
+  function setChoice(next: Choice) {
+    choice = next;
+    mainButton.textContent = CHOICES[next].button;
+    for (const { option, button } of choiceButtons) button.ariaCurrent = String(option === next);
+    update();
+  }
+
+  function openMenu(isOpen: boolean) {
+    menu.hidden = !isOpen;
+    menuButton.ariaExpanded = String(isOpen);
+    if (isOpen) choiceButtons.find(({ option }) => option === choice)?.button.focus();
+  }
+
+  function run(option: Choice) {
+    if (option === ADD) actions.addToSession();
+    else copyReport(option);
+  }
+
   function createCheck(checkName: CheckName) {
+    const label = create("span", "", checkName);
+    const hint = create("span", "hint", CHECK_HINTS[checkName]);
+    hint.ariaHidden = "true";
     const button = ui.button(checkName, () => {
       const box = checks[checkName];
       if (!result.hidden) closeCheck(checkName);
       else if (box.check) reopenCheck(checkName);
       else actions.check(checkName);
     });
+    button.classList.add("card");
+    button.ariaDescription = CHECK_HINTS[checkName];
+    button.replaceChildren(label, hint);
     button.ariaExpanded = "false";
     const lines = create("ul", "lines");
     const more = create("div", "buttons");
@@ -241,6 +338,7 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     return {
       name: checkName,
       button,
+      label,
       lines,
       more,
       include,
@@ -256,9 +354,11 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     const again = checkName === "States" ? "Record again" : "Run again";
     openCheck(checkName, check.lines.map(line), [
       ...differences.map((difference) =>
-        ui.button(`Expect ${difference.name} ${difference.common}`, () => {
-          setExpected(difference.name, difference.common);
-          ui.announce(`Expected ${difference.name} set to ${difference.common}`);
+        ui.button(`Expect ${difference.name} ${toHex(difference.common)}`, () => {
+          setExpected(difference.name, toHex(difference.common));
+          showTab("Values");
+          rows.get(difference.name)?.input.focus();
+          ui.announce(`Expected ${difference.name} set to ${toHex(difference.common)}`);
         }),
       ),
       ui.button(again, () => actions.check(checkName)),
@@ -289,7 +389,16 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
   }
 
   function createRow(key: ValueName, label: string) {
-    const value = create("span", "value");
+    const value = ui.button(
+      "",
+      async () => {
+        const copied = await copyText(toHex(selection?.snapshot.values[key] ?? ""), root);
+        if (!copied) document.getSelection()?.selectAllChildren(value);
+        say(copied ? `Copied ${label.toLowerCase()}` : "Couldn't copy. The value is selected.");
+      },
+      "value",
+    );
+    value.title = "Copy";
     const input = create("input", "field");
     input.ariaLabel = `Expected ${label.toLowerCase()}`;
     input.autocomplete = "off";
@@ -297,56 +406,23 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     const result = create("span", "result");
     result.id = `result-${key}`;
     input.setAttribute("aria-describedby", result.id);
-    const expectation = create("div", "expectation", create("span", "", "Expected"), input, result);
-    expectation.hidden = true;
-
-    const copy = ui.iconButton("copy", `Copy ${label.toLowerCase()}`, async () => {
-      const copied = await copyText(selection?.snapshot.values[key] ?? "", root);
-      if (!copied) document.getSelection()?.selectAllChildren(value);
-      say(copied ? `Copied ${label.toLowerCase()}` : "Couldn't copy. The value is selected.");
-    });
-    const expect = ui.button(
-      "Expect",
-      () => {
-        setExpected(key, expectation.hidden ? "" : undefined);
-        if (!expectation.hidden) input.focus();
-      },
-      "quiet",
-    );
-    expect.ariaLabel = `Expect ${label.toLowerCase()}`;
-    expect.ariaExpanded = "false";
-
-    return {
-      element: create(
-        "div",
-        "row",
-        create("span", "label", label),
-        value,
-        copy,
-        expect,
-        expectation,
-      ),
-      value,
-      input,
-      result,
-      expectation,
-      expect,
-    };
+    const element = create("div", "row", create("span", "label", label), value, input, result);
+    return { element, label, value, input, result };
   }
 
-  /** Fills in an expected value, or closes the field when there is none. */
-  function setExpected(key: ValueName, expected: string | undefined) {
+  function setExpected(key: ValueName, expected: string) {
     const valueRow = rows.get(key);
     if (!valueRow) return;
-    valueRow.input.value = expected ?? "";
-    valueRow.expectation.hidden = expected === undefined;
-    valueRow.expect.ariaExpanded = String(expected !== undefined);
+    valueRow.input.value = expected;
+    showRows();
     update();
   }
 
   /** Reads the fields, shows how the values compare, and writes the report again. */
   function update() {
     if (!selection) return;
+    // What was copied is no longer what the panel shows.
+    if (isCopied) status.textContent = "";
     isCopied = false;
     for (const [key, { input, result }] of rows) {
       const typed = input.value.trim();
@@ -357,8 +433,10 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       result.classList.toggle("good", passes(compare(measured, expectation?.value)));
       result.textContent = expectation ? explain(measured, expectation) : "";
     }
+    // The address can change while the page stays open.
+    address.label.textContent = `Include page address, without parameters: ${currentAddress()}`;
     const current = toReport();
-    if (current) report.value = FORMATS[format.value as Format]([current]);
+    if (current) report.value = FORMATS[choice === ADD ? "Bug ticket" : choice]([current]);
   }
 
   /** A line height of 1.5 or a padding of 1em depends on the font size, so use the expected one. */
@@ -371,12 +449,13 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
 
   function toReport(): Report | undefined {
     if (!selection) return undefined;
-    const { snapshot, locator, typed, hoverValues } = selection;
+    const { snapshot, locator, target, typed, hoverValues } = selection;
     const expected: Report["expected"] = {};
     for (const [key, value] of typed) expected[key] = read(key, value, selection);
     return {
       snapshot,
       locator,
+      target,
       hoverValues,
       expected,
       note: note.value.trim(),
@@ -385,25 +464,35 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       ),
       ...(testId.input.checked && selection.testId ? { testId: selection.testId } : {}),
       ...(text.input.checked && selection.text ? { text: selection.text } : {}),
+      ...(address.input.checked ? { address: currentAddress() } : {}),
       ...(screenColour ? { screenColour } : {}),
+      ...steps.chosen(),
     };
   }
 
   function explain(measured: string, { typed, value }: Expectation) {
     if (value === undefined) return "Can't compare. It will be reported as typed.";
     const result = compare(measured, value);
-    return value === typed ? result : `Read as ${value}. ${result}`;
+    return value === typed ? result : `Read as ${readable(value)}. ${result}`;
   }
 
-  async function copyReport() {
+  async function copyReport(format: Format) {
     update();
     if (await copyText(report.value, root)) {
       isCopied = true;
-      const count = selection?.typed.size ?? 0;
-      const values = count === 1 ? "1 expected value" : `${count} expected values`;
-      say(`Copied as ${format.value}${count > 0 ? `, with ${values}` : ""}`);
+      const { expected = {}, checks = [] } = toReport() ?? {};
+      const contents = [
+        ...count(Object.keys(expected).length, "expected value"),
+        ...count(checks.length, "check"),
+      ];
+      const copied = CHOICES[format].menu.replace("Copy", "Copied");
+      const isWithoutPage =
+        format === "Playwright test" && !address.input.checked && !steps.chosen();
+      const missing = isWithoutPage ? `. ${WRITE_PATH}` : "";
+      say([copied, contents.join(" and ")].filter(Boolean).join(", with ") + missing);
       return;
     }
+    showTab("More");
     preview.open = true;
     report.focus();
     report.select();
@@ -419,11 +508,11 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     selection = next;
     const { snapshot } = next;
     name.replaceChildren(`${snapshot.element} `, create("span", "size", sizeOf(snapshot)));
-    notice.textContent = next.notice;
+    noticeText.textContent = next.notice;
     notice.hidden = next.notice === "";
     parent.ariaDisabled = String(next.lost || !next.hasParent);
     child.ariaDisabled = String(next.lost || !next.hasChild);
-    refresh.ariaDisabled = String(next.lost);
+    refresh.hidden = next.lost;
     move.update();
     if (!isNewSnapshot) return;
 
@@ -431,7 +520,7 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       closeCheck(box.name);
       box.check = undefined;
       box.differences = [];
-      box.button.textContent = box.name;
+      box.label.textContent = box.name;
     }
     screenColour = "";
     colour.textContent = "";
@@ -440,22 +529,61 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     text.element.hidden = next.text === undefined;
     text.label.textContent = `Include text "${next.text}"`;
     testId.input.checked = false;
+    address.input.checked = false;
     testId.element.hidden = next.testId === undefined;
     testId.label.textContent = `Include test ID "${next.testId}"`;
     for (const [key, valueRow] of rows) {
-      valueRow.value.replaceChildren(...describeValue(key, snapshot.values[key]));
-      valueRow.input.value = next.typed.get(key) ?? "";
-      valueRow.expectation.hidden = valueRow.input.value === "";
-      valueRow.expect.ariaExpanded = String(!valueRow.expectation.hidden);
+      const { value, input, label } = valueRow;
+      value.replaceChildren(...describeValue(key, snapshot.values[key]));
+      value.ariaLabel = `Copy ${label.toLowerCase()}, ${toHex(snapshot.values[key])}`;
+      input.value = next.typed.get(key) ?? "";
     }
+    showRows();
+    showProblemCount();
     update();
   }
+
+  function showProblemCount() {
+    const { button, check, label } = checks.Problems;
+    button.hidden = problemCount === undefined;
+    if (!check) label.textContent = problemCount ? `Problems: ${problemCount}` : "Problems";
+    const tab = tabs.find((option) => option.tab === "Checks")?.button;
+    if (!tab) return;
+    const badge = problemCount ? [create("span", "count", String(problemCount))] : [];
+    tab.replaceChildren("Checks", ...badge);
+    tab.ariaLabel = problemCount ? `Checks, ${problemCount} on the page to look at` : null;
+  }
+
+  /** The simple start, for every element that the tester picks. */
+  function reset() {
+    showsAll = false;
+    showRows();
+    showTab("Values");
+    openMenu(false);
+  }
+
+  setChoice(choice);
+  reset();
+  showProblemCount();
 
   return {
     element,
     say,
+    reset,
     update,
+    setChoice(saved: unknown) {
+      if (typeof saved === "string" && Object.hasOwn(CHOICES, saved)) setChoice(saved as Choice);
+    },
+    /** Returns false if there was nothing to close. */
+    closeMenu() {
+      if (menu.hidden) return false;
+      openMenu(false);
+      menuButton.focus();
+      return true;
+    },
     toReport,
+    offerSteps: steps.offer,
+    hasSteps: () => steps.chosen() !== undefined,
     show: showSelection,
 
     /** After the text was saved in the session. */
@@ -487,13 +615,13 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       const box = checks[checkName];
       // When the tester runs a check again, they have already decided about the report.
       if (!box.check) box.include.input.checked = true;
-      box.check = check;
+      box.check = { ...check, lines: check.lines.map(toHex) };
       box.differences = differences;
       // The buttons are replaced, so focus would get lost.
       const hadFocus = box.result.contains(root.activeElement);
       reopenCheck(checkName);
       if (hadFocus) box.button.focus();
-      box.button.textContent = `${checkName}: ${summary}`;
+      box.label.textContent = `${checkName}: ${summary}`;
       update();
       ui.announce(`${checkName}: ${summary}`);
     },
@@ -526,6 +654,12 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     },
 
     closeCheck,
+
+    /** `undefined` when nothing is watched. */
+    setProblemCount(next: number | undefined) {
+      problemCount = next;
+      showProblemCount();
+    },
 
     showColour(value: string) {
       screenColour = value;

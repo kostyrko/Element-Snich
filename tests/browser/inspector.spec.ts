@@ -8,9 +8,9 @@ test("I01: the copied report has the button's size and font size", async ({ insp
 
   const report = await inspector.copyReport();
 
-  expect(report).toContain("- Element: `button`");
-  expect(report).toContain("- Size: 160 × 40 CSS px");
-  expect(report).toContain("- Viewport: 1280 × 800 CSS px");
+  expect(report).toContain("- Element: `button`, 160 × 40 CSS px");
+  expect(report).toMatch(/- Browser: Chrome \d+/);
+  expect(report).toContain("- Window: 1280 × 800 CSS px");
   expect(report).toContain("- font-size: 14px");
   expect(report).toContain("- line-height: 20px");
   expect(report).not.toContain("FICTIONAL");
@@ -75,8 +75,7 @@ test("I03: a replaced element is reported as lost, and its copy isn't read", asy
 
   await expect(panel.locator(".notice")).toContainText("no longer on the page");
   await expect(inspector.outline).toBeHidden();
-  await expect(inspector.button("Refresh values")).toHaveAttribute("aria-disabled", "true");
-  await inspector.button("Refresh values").click({ force: true });
+  await expect(inspector.button("Refresh values")).toBeHidden();
   expect(await inspector.copyReport()).toContain("- font-size: 14px");
 
   await inspector.button("Pick again").click();
@@ -90,10 +89,10 @@ for (const selector of ["#card", "#buy", "body"]) {
     await inspector.open();
     if (selector === "body") {
       await inspector.pick("#buy");
-      await inspector.button("Parent").click();
+      await inspector.clickMore("Parent");
     } else await inspector.pick(selector);
 
-    for (const format of ["Markdown", "JSON", "Prompt for AI"]) {
+    for (const format of ["Bug ticket", "JSON", "Prompt for AI"]) {
       const report = await inspector.copyReport(format);
       expect(report).toContain("1280");
       for (const secret of ["FICTIONAL", "token", "127.0.0.1", "http", "Buy", "Card", "<"]) {
@@ -114,7 +113,7 @@ test("I05: a font of 16 px instead of 14 px is reported as 2 px larger", async (
   await inspector.panel.getByLabel("Expected result").fill("The label is 14 px, as in the design");
 
   const markdown = await inspector.copyReport();
-  expect(markdown).toContain("| font-size | 16px | 14px | 2 px larger than expected |");
+  expect(markdown).toContain("- font-size: 16px (2 px larger than expected)");
   expect(markdown).toContain("The label is 14 px, as in the design");
   const json = JSON.parse(await inspector.copyReport("JSON"));
   expect(json.findings[0].expectedResult).toBe("The label is 14 px, as in the design");
@@ -131,8 +130,8 @@ test("what the tester types is read the way the browser reads it", async ({ insp
   await inspector.open();
   await inspector.pick("#buy");
   for (const [label, typed, result] of [
-    ["Text", "#fff", "Read as rgb(255, 255, 255). Matches"],
-    ["Background", "red", "Read as rgb(255, 0, 0). Different"],
+    ["Text colour", "#fff", "Read as #ffffff. Matches"],
+    ["Background", "red", "Read as #ff0000. Different"],
     ["Line height", "24", "Read as 24px. 4 px smaller than expected"],
     ["Font weight", "bold", "Read as 700. Different"],
     ["Padding", "8 16", "Read as 8px 16px. Matches"],
@@ -145,33 +144,36 @@ test("what the tester types is read the way the browser reads it", async ({ insp
   ] as const) {
     await expect(await inspector.expectValue(label, typed), label).toHaveText(result);
   }
-  await inspector.button("Expect height").click();
+  await inspector.expectValue("Height", "");
   expect(await inspector.copyReport()).not.toContain("tall");
 });
 
 test("parent and child keep what was typed for each element", async ({ inspector }) => {
   await inspector.open();
   await inspector.pick("#icon");
+  await inspector.button("More").click();
   await expect(inspector.button("Back to child")).toHaveAttribute("aria-disabled", "true");
   await inspector.expectValue("Width", "20");
-  await inspector.button("Parent").click();
+  await inspector.clickMore("Parent");
   await expect(inspector.panel.locator(".name")).toContainText("button");
-  expect(await inspector.copyReport()).not.toContain("Comparison");
-  await inspector.button("Back to child").click();
-  expect(await inspector.copyReport()).toContain("| width | 16px | 20px |");
+  expect(await inspector.copyReport()).toContain("Not filled in.");
+  await inspector.clickMore("Back to child");
+  expect(await inspector.copyReport()).toContain("## span: width is 16px, should be 20px");
 });
 
 test("a unique test ID is added only when the tester agrees", async ({ inspector }) => {
   await inspector.open();
   await inspector.pick("#buy");
   expect(await inspector.copyReport()).not.toContain("testid");
-  await inspector.panel.getByText("Add to report").click();
+  await inspector.button("More").click();
   await inspector.panel.getByLabel('Include test ID "buy"').check();
   expect(await inspector.copyReport()).toContain('`button[data-testid="buy"]`');
   await inspector.page.locator("#menu").evaluate((menu) => {
     menu.dataset.testid = "buy";
   });
-  await inspector.button("Refresh values").click();
+  await inspector.button("Pick again").click();
+  await inspector.pick("#buy");
+  await inspector.button("More").click();
   await expect(inspector.panel.getByLabel("Include test ID")).toBeHidden();
 });
 
@@ -211,10 +213,10 @@ test("a style that only applies under the pointer is pointed out", async ({ insp
   await inspector.open();
   await inspector.pick("#buy");
   expect(await inspector.copyReport()).toContain("- Pointer over the element: yes");
-  await expect(panel.locator(".notice")).toContainText("without the pointer");
+  await expect(panel.locator(".notice")).toContainText("hover state");
   await inspector.button("Refresh values").click();
   const normal = await inspector.copyReport();
-  expect(normal).toContain("- background-color: rgb(22, 101, 52)");
+  expect(normal).toContain("- background-color: #166534");
   expect(normal).toContain("- Pointer over the element: no");
 });
 
@@ -224,11 +226,11 @@ test("a single value is copied as it can be used in CSS", async ({ inspector }) 
   });
   await inspector.open();
   await inspector.pick("#buy");
-  await expect(inspector.value("Text").locator(".value")).toHaveText(
+  await expect(inspector.value("Text colour").locator(".value")).toHaveText(
     "rgba(0, 0, 0, 0.5) (alpha 0.5)",
   );
-  await inspector.button("Copy text").click();
-  await expect(inspector.panel.locator(".status")).toHaveText("Copied text");
+  await inspector.button(/^Copy text colour/).click();
+  await expect(inspector.panel.locator(".status")).toHaveText("Copied text colour");
   expect(await inspector.page.evaluate(() => navigator.clipboard.readText())).toBe(
     "rgba(0, 0, 0, 0.5)",
   );

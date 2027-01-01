@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { type BrowserContext, test as base, chromium, expect, type Page } from "@playwright/test";
 
@@ -11,6 +11,35 @@ const TYPES: Record<string, string> = { html: "text/html", css: "text/css", js: 
 /** Set CONTROL_FONT_SIZE=16px to break the control page on purpose. I01 must then fail. */
 const FONT_SIZE = process.env.CONTROL_FONT_SIZE ?? "14px";
 
+/** How many streams the server saw end. */
+export let stoppedStreams = 0;
+
+/** A small backend. It answers with what it got, and with a token that nobody should see. */
+async function answer(name: string, request: IncomingMessage, response: ServerResponse) {
+  if (name === "api/stream") {
+    response.setHeader("Content-Type", "application/x-ndjson");
+    const timer = setInterval(() => response.write('{"tick":1}\n'), 20);
+    response.on("close", () => {
+      clearInterval(timer);
+      stoppedStreams += 1;
+    });
+    return;
+  }
+  const parts: Buffer[] = [];
+  for await (const part of request) parts.push(part);
+  const text = Buffer.concat(parts).toString();
+  const isJson = request.headers["content-type"]?.includes("json");
+  response.setHeader("Content-Type", "application/json; charset=utf-8");
+  response.statusCode = name === "api/coupon" ? 422 : request.method === "POST" ? 201 : 200;
+  response.end(
+    JSON.stringify({
+      id: 17,
+      token: "SECRET-TOKEN",
+      got: isJson && text ? JSON.parse(text) : "",
+    }),
+  );
+}
+
 async function startSite() {
   const server = createServer(async (request, response) => {
     const name = new URL(request.url ?? "/", "http://site").pathname.slice(1) || "index.html";
@@ -20,6 +49,10 @@ async function startSite() {
       "Content-Security-Policy",
       "default-src 'self'; require-trusted-types-for 'script'",
     );
+    if (name.startsWith("api/")) {
+      await answer(name, request, response);
+      return;
+    }
     try {
       const file = await readFile(resolve(PAGES, name), "utf8");
       response.end(
@@ -114,20 +147,43 @@ export class Inspector {
   get report() {
     return this.panel.getByLabel("Report preview");
   }
-  button(name: string) {
+  button(name: string | RegExp) {
     return this.panel.getByRole("button", { name, exact: true });
   }
 
+  /** Fills in what a value should be. Less used values are behind "Show all". */
   async expectValue(label: string, text: string) {
-    await this.button(`Expect ${label.toLowerCase()}`).click();
-    await this.page.keyboard.type(text);
+    await this.button("Values").click();
+    const field = this.panel.getByLabel(`Expected ${label.toLowerCase()}`, { exact: true });
+    if (!(await field.isVisible())) await this.button("Show all 13 values").click();
+    await field.fill(text);
     return this.value(label).locator(".result");
   }
 
-  async copyReport(format = "Markdown") {
-    await this.panel.getByLabel("Format").selectOption(format);
-    await this.button("Copy report").click();
-    await expect(this.panel.locator(".status")).toContainText(`Copied as ${format}`);
+  async runCheck(name: "Similar" | "Accessibility" | "States") {
+    await this.button("Checks").click();
+    await this.button(name).click();
+  }
+
+  async clickMore(name: string) {
+    await this.button("More").click();
+    await this.button(name).click();
+  }
+
+  async choose(name: string) {
+    await this.button("More ways to copy").click();
+    await this.panel.locator(".menu").getByRole("button", { name }).click();
+  }
+
+  async copyReport(format = "Bug ticket") {
+    const names: Record<string, string> = {
+      "Bug ticket": "bug ticket",
+      "Prompt for AI": "prompt for AI",
+    };
+    await this.choose(`Copy as ${names[format] ?? format}`);
+    await expect(this.panel.locator(".status")).toContainText(
+      `Copied as ${names[format] ?? format}`,
+    );
     return this.page.evaluate(() => navigator.clipboard.readText());
   }
 }
@@ -143,7 +199,12 @@ export const test = base.extend<{
     const context = await chromium.launchPersistentContext("", {
       channel: "chromium",
       viewport: { width: 1280, height: 800 },
-      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+      args: [
+        `--disable-extensions-except=${extension}`,
+        `--load-extension=${extension}`,
+        // Chooses the tab in Chrome's window for sharing, which a test can't click.
+        "--auto-select-tab-capture-source-by-title=Orders",
+      ],
     });
     // A click before the worker has started for the first time is lost.
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));

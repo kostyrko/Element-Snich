@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { FORMATS, type Report } from "../../src/page/report.ts";
+import type { Report } from "../../src/page/report.ts";
+import { FORMATS } from "../../src/page/report-formats.ts";
 import { readRetestItems } from "../../src/page/retest.ts";
 import { VALUE_NAMES, type ValueName } from "../../src/page/snapshot.ts";
 
@@ -22,6 +23,8 @@ const report: Report = {
 };
 
 for (const [name, format] of Object.entries(FORMATS)) {
+  // A test is for a program to run, and has no data for Retest.
+  if (name === "Playwright test") continue;
   test(`${name} can be read back, also with several findings`, () => {
     const { items, skipped } = readRetestItems(
       format([report, { ...report, expected: {}, note: "" }, { ...report, testId: "buy" }]),
@@ -74,7 +77,7 @@ test("properties that we don't know are left out", () => {
 });
 
 test("a report is still read after a tool has rendered or wrapped it", () => {
-  const markdown = FORMATS.Markdown([{ ...report, note: "a\u2028b `c`" }]);
+  const markdown = FORMATS["Bug ticket"]([{ ...report, note: "a\u2028b `c`" }]);
   expect(readRetestItems(markdown.replaceAll("`", "")).items).toHaveLength(1);
   const json = FORMATS.JSON([report]);
   expect(readRetestItems(`See:\n\`\`\`json\n${json}\n\`\`\`\n`).items).toHaveLength(1);

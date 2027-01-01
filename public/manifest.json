@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "Element Snitch: Bug Reporter",
+  "name": "Element Snitch: Bug Reports & Test Scenarios",
   "short_name": "Element Snitch",
   "version": "0.1.0",
-  "description": "Point at an element and copy its measurements as a bug report.",
+  "description": "Click an element to copy a bug report, or use the page to record a test scenario.",
   "minimum_chrome_version": "128",
   "permissions": ["activeTab", "scripting", "storage"],
+  "optional_permissions": ["offscreen"],
   "background": { "service_worker": "background.js" },
   "icons": {
     "16": "icons/16.png",
@@ -13,8 +14,8 @@
     "48": "icons/48.png",
     "128": "icons/128.png"
   },
-  "action": { "default_title": "Inspect an element" },
+  "action": { "default_title": "Open Element Snitch" },
   "content_security_policy": {
-    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'"
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:"
   }
 }

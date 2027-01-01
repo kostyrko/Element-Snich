@@ -1,5 +1,5 @@
 import { create } from "./elements.ts";
-import { sizeOf, withAlpha } from "./report.ts";
+import { readable, sizeOf } from "./report.ts";
 import type { Snapshot } from "./snapshot.ts";
 import css from "./style.css?inline";
 
@@ -75,8 +75,8 @@ export function createOverlay() {
     tooltip.textContent = [
       `${snapshot.element}  ${sizeOf(snapshot)}`,
       `font ${values["font-size"]}`,
-      `text ${withAlpha(values.color)}`,
-      `background ${withAlpha(values["background-color"])}`,
+      `text ${readable(values.color)}`,
+      `background ${readable(values["background-color"])}`,
     ].join("\n");
     const { offsetWidth, offsetHeight } = tooltip;
     const below = rect.bottom + 8;

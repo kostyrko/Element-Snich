@@ -1,42 +1,67 @@
 import { checkAccessibility } from "./accessibility.ts";
+import { copyText } from "./clipboard.ts";
 import {
   coverageNotice,
   elementAt,
   isFrame,
   mountPointFor,
   parentOf,
+  saveFile,
   textOf,
   uniqueTestId,
 } from "./dom.ts";
 import { type CheckName, createElementView, type Selection } from "./element-view.ts";
+import { expectedChoices } from "./expected-results.ts";
+import { createFlowRecorder } from "./flow-recorder.ts";
 import { locate } from "./locator.ts";
+import { targetToMeasure } from "./names.ts";
 import { createOverlay } from "./overlay.ts";
 import { createPickView } from "./pick-view.ts";
-import { sizeOf } from "./report.ts";
-import { type NumberedItem, readRetestItems } from "./retest.ts";
+import { describeProblem } from "./problem-text.ts";
+import { createProblemList, type Problem, reportProblem, watchedNames } from "./problems.ts";
+import { type Recorded, type Report, sizeOf } from "./report.ts";
+import { FORMATS } from "./report-formats.ts";
+import { MAX_LENGTH, type NumberedItem, readRetestItems } from "./retest.ts";
 import { findAgain, type RetestResult, retest, retestWarning } from "./retest-run.ts";
-import { nextFrame, takeScreenshot, toBlob } from "./screenshot.ts";
+import { actionsOf, oneLine } from "./scenario.ts";
+import { nextFrame, takeScreenshot, toBlob, WIDE_MARGIN } from "./screenshot.ts";
 import {
   addFinding,
   clearSession,
   currentAddress,
+  forgetProblems,
+  type KeptProblem,
+  readChoice,
+  readFlow,
+  readScenario,
   readSession,
   removeFinding,
+  saveChoice,
   saveFinding,
+  saveFlow,
+  saveScenario,
   saveSession,
 } from "./session.ts";
 import { compareWithSimilar } from "./similar.ts";
 import { type Snapshot, settle, takeSnapshot, VALUE_NAMES, type ValueName } from "./snapshot.ts";
 import { createStateRecorder, type StateRecorder } from "./states.ts";
+import { createStepRecorder, isInFrame, stepForVisit } from "./step-recorder.ts";
+import { remember, type Typed, withoutFieldValues, withoutTyped } from "./typed.ts";
 import { createUi } from "./ui.ts";
 
 // "idle" from the spec is the closed inspector: no overlay and no listeners.
-type State = Hover | Picked;
+type State = Hover | Picked | Using;
 interface Hover {
   name: "hover";
   target?: Element | undefined;
   /** The next click shows the inspector which element this result is about. */
   forRetest?: RetestResult;
+  /** The next click says what the scenario expects. */
+  forExpected?: boolean;
+}
+/** The page works as usual, because the tester is recording or editing a scenario. */
+interface Using {
+  name: "using";
 }
 interface Picked {
   name: "picked";
@@ -62,11 +87,11 @@ const PRIVATE_EVENTS = [
 const LOST =
   "This element is no longer on the page. The page may have replaced it. " +
   "These values are from when you picked it.";
-const CHANGED =
-  "The page has changed, or the element looks different without the pointer. " +
-  "Choose Refresh values to measure it again.";
-const PANEL_SPACE = 412;
+const CHANGED = "The page has changed since you picked this.";
+const HOVERED = "Measured in its hover state.";
+const PANEL_SPACE = 392;
 const CHECK_EVERY_MS = 200;
+const SAME_PLACE = 8;
 // Kept from the page while states are recorded, along with presses.
 const RECORDING_EVENTS = ["dblclick", "auxclick", "contextmenu", "keydown", "keypress", "keyup"];
 
@@ -75,12 +100,20 @@ export function openPicker(onClose: () => void): () => void {
   let state: State = { name: "hover" };
   // The kind of pointer whose press picked an element, until that press is over.
   let press: string | undefined;
+  /** The last press in our panel. */
+  let pressed: { origin: Element; event: PointerEvent } | undefined;
   let checkedAt = 0;
   let frame = 0;
   let isPickingColour = false;
   let hasWarnedBeforeClosing = false;
+  let isSaving = false;
+  let isWatching = false;
   /** Done when the picked element is measured without the press that picked it. */
   let released = Promise.resolve();
+  /** Tells problems of this page from the same ones on another page. */
+  const pageId = crypto.randomUUID();
+  /** Problems on their way to the background script. */
+  const waiting = new Map<string, KeptProblem>();
   let outliers: Element[] = [];
   // Grows when a check starts or is closed, so that a late result can be ignored.
   let checkRun = 0;
@@ -103,6 +136,8 @@ export function openPicker(onClose: () => void): () => void {
     pickAgain,
     close,
     addToSession,
+    // If it can't be saved, the button only forgets it.
+    saveChoice: (choice) => saveChoice(choice).catch(() => {}),
     check,
     closeCheck,
     reopenCheck,
@@ -116,13 +151,33 @@ export function openPicker(onClose: () => void): () => void {
     saveSession: (session) => store(saveSession(session)),
     saveFinding: (finding) => store(saveFinding(finding)),
     removeFinding: ({ id }) => store(removeFinding(id)),
-    clearSession: () => store(clearSession()),
+    clearSession: () => store(clearSession().then(tidyPictures)),
+    forgetProblems: () => store(forgetProblems()),
+    startVideo: () => askForVideo("start-video"),
+    stopVideo: () => askForVideo("stop-video"),
+    deleteVideo: () => askForVideo("delete-video"),
+    openPackage: () => chrome.runtime.sendMessage({ type: "open-package" }).catch(() => {}),
     startRetest,
     retestAgain,
     pickForRetest,
     showOnPage: (element) => element.scrollIntoView({ block: "center", behavior: "instant" }),
     partChanged: markRetest,
+    copyProblem,
+    addProblem,
+    reloadAndWatch,
+    chooseScenario,
+    record,
+    pickExpected,
+    saveScenario: (scenario) => store(saveScenario(scenario)),
+    saveFlow: (flow) => store(saveFlow(flow)),
   });
+  const { scenario } = pickView;
+  const flowRecorder = createFlowRecorder(scenario.addEntry);
+  const recordStep = createStepRecorder((step) => {
+    flowRecorder.onStep(step);
+    scenario.add(step);
+  }, keepTyped);
+  const problemList = createProblemList(showProblems, keepProblem);
   root.append(pickView.element, elementView.element, ui.live);
 
   const options = { capture: true, signal: listeners.signal };
@@ -132,7 +187,14 @@ export function openPicker(onClose: () => void): () => void {
     window.addEventListener(type, onMove, { ...options, passive: true });
   }
   chrome.storage.local.onChanged.addListener(showSession);
+  chrome.storage.local.onChanged.addListener(syncScenario);
+  window.addEventListener("popstate", (event) => isRecording() && recordStep(event), options);
+  window.addEventListener("pagehide", onPageHide, { signal: listeners.signal });
+  window.addEventListener("pageshow", onPageShow, { signal: listeners.signal });
+  pickView.showPurpose(false);
   showSession();
+  showScenario().catch(() => {});
+  readChoice().then(elementView.setChoice, () => {});
 
   // Keys pressed in a focused frame never get here, so Esc wouldn't work.
   const focused = document.activeElement;
@@ -151,17 +213,33 @@ export function openPicker(onClose: () => void): () => void {
     if (isOurs || movesFocusToUs) event.stopImmediatePropagation();
 
     const { type } = event;
+    // The press that picked the expected result isn't a step.
+    if (!isOurs && !press && isRecording() && !scenario.isChoosing()) {
+      recordStep(event);
+      if (type === "blur") setTimeout(noticeFrame);
+    }
     if (type === "keydown") onKey(event as KeyboardEvent, isOurs);
     if (type === "input" && isOurs) onInput();
     else if (press && TOUCH_EVENTS.includes(type)) event.stopImmediatePropagation();
     else if (PRESS_EVENTS.includes(type)) {
-      if (type === "pointerdown") endPress();
+      if (type === "pointerdown") {
+        endPress();
+        pressed = isOurs ? { origin, event: event as PointerEvent } : undefined;
+      }
       // The panel can appear under the finger that picks an element. That tap isn't meant for it.
       if (!isKeyboardClick(event) && (press || !isOurs)) onPress(event as PointerEvent);
       else if (type === "click" && isOurs && event.isTrusted) {
-        ui.click(origin, (event as MouseEvent).detail);
+        ui.click(pressedOrigin(event as MouseEvent, origin), (event as MouseEvent).detail);
       } else if (!isOurs) keepFromPageWhileRecording(event);
     } else if (RECORDING_EVENTS.includes(type)) keepFromPageWhileRecording(event);
+  }
+
+  /** Focus can move things in the panel between press and release. The press says what was meant. */
+  function pressedOrigin({ detail, clientX, clientY }: MouseEvent, origin: Element): Element {
+    if (detail === 0 || !pressed) return origin;
+    const { event } = pressed;
+    const isStill = Math.hypot(event.clientX - clientX, event.clientY - clientY) < SAME_PLACE;
+    return isStill && pressed.origin.isConnected ? pressed.origin : origin;
   }
 
   /**
@@ -202,6 +280,7 @@ export function openPicker(onClose: () => void): () => void {
       if (target) {
         press = event.pointerType;
         if (state.forRetest) finishPickForRetest(state.forRetest, target);
+        else if (state.forExpected) finishPickExpected(target);
         else pick(target);
         overlay.coverFrame(isFrame(target));
       }
@@ -239,6 +318,12 @@ export function openPicker(onClose: () => void): () => void {
 
   /** The tester presses the element to see its pressed state. It must not send or delete anything. */
   function keepFromPageWhileRecording(event: Event) {
+    // The tester says what is true of the page as it is now. This also stops a second click.
+    if (scenario.isChoosing() && !event.composedPath().includes(host)) {
+      if (event.type !== "pointerdown") event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     if (state.name !== "picked" || !state.recorder) return;
     if (event instanceof KeyboardEvent && event.key === "Tab") return;
     if (!event.composedPath().includes(state.target)) return;
@@ -248,6 +333,8 @@ export function openPicker(onClose: () => void): () => void {
 
   function onKey(event: KeyboardEvent, isOurs: boolean) {
     if (event.isComposing || !event.isTrusted) return;
+    // Esc belongs to the page now.
+    if (!isOurs && state.name === "using" && !scenario.isChoosing()) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -266,9 +353,9 @@ export function openPicker(onClose: () => void): () => void {
 
   /** Cancels a step first, then leaves a field, then closes. */
   function onEscape() {
+    if (scenario.cancelExpected()) return;
     if (state.name === "picked" && state.recorder) {
       elementView.closeCheck("States");
-      elementView.say("Recording cancelled");
       return;
     }
     if (state.name === "hover" && state.forRetest) {
@@ -276,6 +363,15 @@ export function openPicker(onClose: () => void): () => void {
       pickView.setHint();
       return;
     }
+    if (state.name === "hover" && state.forExpected) {
+      usePage();
+      return;
+    }
+    if (isRecording()) {
+      (root.activeElement as HTMLElement | null)?.blur();
+      return;
+    }
+    if (state.name === "picked" && elementView.closeMenu()) return;
     const field = root.activeElement;
     const isTyping = isTextField(field) && field.value !== "";
     const view = state.name === "picked" ? elementView : pickView;
@@ -299,7 +395,15 @@ export function openPicker(onClose: () => void): () => void {
     const { left, right } = target.getBoundingClientRect();
     const isUnderRight = right > innerWidth - PANEL_SPACE;
     elementView.element.dataset.side = isUnderRight && left > PANEL_SPACE ? "left" : "right";
-    const message = elementView.hasNote() ? "Expected result kept from the previous element" : "";
+    const message = [
+      elementView.hasNote() ? "Expected result kept from the previous element." : "",
+      elementView.hasSteps()
+        ? "The ticket has your recorded steps. You can leave them out in More."
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    elementView.reset();
     select(target, [], message);
     pickView.closeParts();
     pickView.element.hidden = true;
@@ -316,6 +420,7 @@ export function openPicker(onClose: () => void): () => void {
       locator: locate(target),
       typed,
       testId: uniqueTestId(target),
+      target: targetToMeasure(target),
       text: textOf(target),
       notice: coverageNotice(target),
       hoverValues: [],
@@ -367,7 +472,7 @@ export function openPicker(onClose: () => void): () => void {
   function draw(now = performance.now()) {
     frame = requestAnimationFrame(draw);
     if (state.name === "hover") drawHover(state.target);
-    else drawPicked(state, now);
+    if (state.name === "picked") drawPicked(state, now);
     keepPanelUsable();
     overlay.drawMarks();
   }
@@ -416,13 +521,11 @@ export function openPicker(onClose: () => void): () => void {
     if (selection.hoverValues.length > 0 || selection.notice === CHANGED) return;
     const now = takeSnapshot(target);
     if (isSame(now, selection.snapshot)) return;
+    const isHover = hovered && !now.hovered;
     picked.selection = {
       ...selection,
-      notice: selection.notice || CHANGED,
-      hoverValues:
-        hovered && !now.hovered
-          ? VALUE_NAMES.filter((name) => now.values[name] !== values[name])
-          : [],
+      notice: selection.notice || (isHover ? HOVERED : CHANGED),
+      hoverValues: isHover ? VALUE_NAMES.filter((name) => now.values[name] !== values[name]) : [],
     };
     elementView.show(picked.selection);
   }
@@ -465,6 +568,12 @@ export function openPicker(onClose: () => void): () => void {
       elementView.showRecording([]);
       return;
     }
+    if (name === "Problems") {
+      const problems = problemList.all().filter(isSerious);
+      const lines = problems.length > 0 ? problems.map(describeProblem) : ["None so far."];
+      elementView.showResult(name, { title: "Problems on the page", lines }, `${problems.length}`);
+      return;
+    }
     elementView.showWaiting(name);
     checkRun += 1;
     const run = checkRun;
@@ -496,7 +605,10 @@ export function openPicker(onClose: () => void): () => void {
   function closeCheck(name: CheckName) {
     checkRun += 1;
     if (name === "Similar") overlay.setMarks([]);
-    if (name === "States" && state.name === "picked") state.recorder = undefined;
+    if (name === "States" && state.name === "picked" && state.recorder) {
+      state.recorder = undefined;
+      elementView.say("Recording cancelled");
+    }
   }
 
   function reopenCheck(name: CheckName) {
@@ -559,13 +671,7 @@ export function openPicker(onClose: () => void): () => void {
             elementView.say("Couldn't copy the image. Save it instead.");
           }
         },
-        async () => {
-          const link = document.createElement("a");
-          link.href = URL.createObjectURL(await toBlob(canvas));
-          link.download = `element-${selection.snapshot.element}.png`;
-          link.click();
-          URL.revokeObjectURL(link.href);
-        },
+        async () => saveFile(await toBlob(canvas), `element-${selection.snapshot.element}.png`),
       );
     } catch {
       elementView.say("Couldn't take a screenshot. Click the extension's icon and try again.");
@@ -576,8 +682,13 @@ export function openPicker(onClose: () => void): () => void {
 
   async function showSession() {
     try {
-      const { session, findings } = await readSession();
-      pickView.showSession(session, findings);
+      const { session, findings, video } = await readSession();
+      isWatching = watchedNames(session.watch).length > 0;
+      pickView.showSession(session, findings, video);
+      if (!(await problemList.watch(session.watch))) {
+        pickView.say("Chrome didn't allow watching here. Click the Element Snitch icon again.");
+      }
+      showProblems(problemList.all());
     } catch {
       pickView.say("Couldn't read the session. Reload the page and try again.");
     }
@@ -593,31 +704,256 @@ export function openPicker(onClose: () => void): () => void {
 
   async function addToSession() {
     const report = elementView.toReport();
-    if (!report) return;
+    // A double click, or a key that is held down, must not save it twice.
+    if (!report || isSaving) return;
+    const target = state.name === "picked" && !isLost() ? state.target : undefined;
+    const message = await addReport(report, target);
+    if (!message) {
+      elementView.say("Couldn't save it. Copy the report instead.");
+      return;
+    }
+    // Only now, so that nothing is lost when saving fails.
+    elementView.clearNote();
+    pickAgain();
+    pickView.say(`${message} Pick the next element, or press Esc to use the page.`);
+  }
+
+  /** Returns what to tell the tester, or undefined if it wasn't saved. */
+  async function addReport(report: Report, target?: Element): Promise<string | undefined> {
+    isSaving = true;
     try {
       const { session, findings } = await readSession();
-      const address = session.includeAddress ? currentAddress() : undefined;
+      const address = session.includeAddress ? currentAddress() : report.address;
       const time = new Date().toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
-      await addFinding({
+      const { id } = await addFinding({
         ...report,
         time,
         ...(address ? { address } : {}),
+        ...(report.address ? { keepAddress: true } : {}),
       });
-      // Only now, so that nothing is lost when saving fails.
-      elementView.clearNote();
-      pickAgain();
-      pickView.say(
-        `Saved as finding ${findings.length + 1}${address ? ` with the address ${address}` : ""}. Pick the next element, or press Esc to use the page.`,
-      );
+      const isSaved = `Saved as finding ${findings.length + 1}${address ? ` with the address ${address}` : ""}.`;
+      const isMissing = session.watch.pictures && target && !(await keepPicture(id, target));
+      return isMissing ? `${isSaved} Chrome didn't allow a picture.` : isSaved;
     } catch {
-      elementView.say("Couldn't save it. Copy the report instead.");
+      return undefined;
+    } finally {
+      isSaving = false;
     }
+  }
+
+  async function keepPicture(id: string, target: Element): Promise<boolean> {
+    try {
+      const url = (await takeScreenshot(target, host, WIDE_MARGIN)).toDataURL("image/png");
+      return (await chrome.runtime.sendMessage({ type: "picture", id, url })) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ---- Video
+
+  async function askForVideo(type: "start-video" | "stop-video" | "delete-video") {
+    try {
+      const isDone = await chrome.runtime.sendMessage({ type });
+      if (isDone === false) pickView.say("The video didn't work. Try again.");
+    } catch {
+      pickView.say("Element Snitch was updated. Reload the page and click its icon again.");
+    }
+  }
+
+  const tidyPictures = () => chrome.runtime.sendMessage({ type: "tidy-pictures" });
+
+  // ---- Problems
+
+  function showProblems(problems: Problem[]) {
+    pickView.showProblems(problems);
+    const { length } = problems.filter(isSerious);
+    elementView.setProblemCount(isWatching ? length : undefined);
+  }
+
+  /** For the package. The background script knows whether this tab is recorded. */
+  function keepProblem(problem: Problem) {
+    if (!isSerious(problem)) return;
+    const clean = (text: string) => withoutFieldValues(withoutTyped(text));
+    const text = clean(problem.text);
+    const id = `${pageId} ${problem.kind} ${text}`;
+    const details = clean(problem.details);
+    // A page can have hundreds of them in a second.
+    if (waiting.size === 0) setTimeout(sendProblems, 200);
+    waiting.set(id, { ...problem, id, text, details, path: clean(location.pathname) });
+  }
+
+  function sendProblems() {
+    const problems = [...waiting.values()];
+    waiting.clear();
+    if (problems.length > 0) {
+      chrome.runtime.sendMessage({ type: "problems", problems }).catch(() => {});
+    }
+  }
+
+  async function addProblem(problem: Problem, address?: string, recorded?: Recorded) {
+    if (isSaving) return;
+    pickView.say(
+      (await addReport(reportProblem(problem, address, recorded))) ??
+        "Couldn't save it. Copy the ticket instead.",
+    );
+  }
+
+  async function reloadAndWatch() {
+    try {
+      await chrome.runtime.sendMessage({ type: "reload" });
+    } catch {
+      pickView.say("Element Snitch was updated. Reload the page and click its icon again.");
+    }
+  }
+
+  async function copyProblem(problem: Problem, address?: string, recorded?: Recorded) {
+    const isCopied = await copyText(
+      FORMATS["Bug ticket"]([reportProblem(problem, address, recorded)]),
+      root,
+    );
+    pickView.say(isCopied ? "Copied the ticket" : "Couldn't copy. This page doesn't allow it.");
+  }
+
+  // ---- Scenario
+
+  const isRecording = () => state.name === "using" && scenario.get().isRecording;
+
+  /** For the next pages of this recording. */
+  function keepTyped(typed: Typed) {
+    chrome.runtime.sendMessage({ type: "typed", typed }).catch(() => {});
+  }
+
+  function noticeFrame() {
+    if (isRecording() && isInFrame()) {
+      pickView.say("This part is a frame. Steps inside it aren't recorded, so add them by hand.");
+    }
+  }
+
+  function usePage() {
+    state = { name: "using" };
+    overlay.hideHover();
+    overlay.hideOutline();
+    overlay.coverFrame(false);
+    pickView.setHint(scenario.get().isRecording ? "Use the page" : "Test scenario");
+  }
+
+  function chooseScenario(isScenario: boolean) {
+    scenario.cancelExpected();
+    pickView.say("");
+    pickView.showPurpose(isScenario);
+    if (isScenario) {
+      usePage();
+      return;
+    }
+    // The tester found a bug on the way, so the steps so far belong to it.
+    const wasRecording = scenario.get().isRecording;
+    if (wasRecording) scenario.record(false);
+    state = { name: "hover" };
+    pickView.setHint();
+    offerSteps(wasRecording);
+  }
+
+  function offerSteps(isChosen = false) {
+    const { startPath, steps } = scenario.get();
+    const recorded = {
+      steps: actionsOf(scenario.get(), scenario.flow()),
+      recording: {
+        startPath,
+        steps: steps.filter(({ kind, text }) => kind === "action" && oneLine(text) !== ""),
+      },
+    };
+    elementView.offerSteps(recorded, isChosen);
+    pickView.offerSteps(recorded, isChosen);
+  }
+
+  function record(isOn: boolean) {
+    pickView.say("");
+    usePage();
+    const { requests } = scenario.get();
+    if (!isOn) flowRecorder.set("off");
+    // While they still belong to the recording.
+    sendProblems();
+    chrome.runtime.sendMessage({ type: "record", isOn, requests }).then(
+      (isDone) => {
+        if (!scenario.get().isRecording || !requests) return;
+        flowRecorder.set(requests);
+        if (isDone === false) pickView.say("Chrome didn't allow recording requests here.");
+      },
+      () => {},
+    );
+  }
+
+  /** The tester clicks an element, and then says what is expected of it. */
+  function pickExpected() {
+    pickView.say("");
+    state = { name: "hover", forExpected: true };
+    pickView.setHint("Click what you expect to see. Esc cancels.");
+  }
+
+  function finishPickExpected(target: Element) {
+    usePage();
+    // While the element is still as the tester saw it.
+    const { name, choices } = expectedChoices(target);
+    scenario.chooseExpected(name, choices, (step) => {
+      if (scenario.get().isRecording) scenario.add(step);
+      else scenario.insert(step);
+      pickView.say("Added the expected result");
+    });
+  }
+
+  /** Goes on with a recording from the page before, or from another tab. */
+  async function showScenario() {
+    const [stored, flow] = await Promise.all([readScenario(), readFlow()]);
+    scenario.show(stored, flow);
+    offerSteps();
+    if (!stored.isRecording) return;
+    const { isHere, typed } = await chrome.runtime.sendMessage({ type: "recording-tab" });
+    if (!isHere) {
+      // It goes on in another tab, or that tab was closed.
+      scenario.show({ ...stored, isRecording: false }, flow);
+      return;
+    }
+    // Before anything of this page is kept.
+    remember(typed);
+    pickView.showPurpose(true);
+    record(true);
+    const step = stepForVisit(stored);
+    if (step) scenario.add(step);
+    if (stored.requests) flowRecorder.addVisit();
+  }
+
+  async function syncScenario() {
+    const [stored, flow] = await Promise.all([readScenario(), readFlow()]).catch(() => []);
+    if (!stored || !flow || isTextField(root.activeElement)) return;
+    const { isRecording, startedBy } = stored;
+    // Another tab may have stopped the recording, or gone on with it instead of this one.
+    if (isRecording && startedBy === scenario.get().startedBy) return;
+    scenario.show({ ...stored, isRecording: false }, flow);
+    if (state.name === "using") usePage();
+  }
+
+  function onPageHide() {
+    sendProblems();
+    if (isRecording()) chrome.runtime.sendMessage({ type: "page-left" }).catch(() => {});
+  }
+
+  /** Coming back with the browser's Back button can bring back a page just as it was. */
+  async function onPageShow({ persisted }: PageTransitionEvent) {
+    if (!persisted) return;
+    await showScenario();
+    if (isRecording())
+      scenario.add({ kind: "action", text: "Go back", actions: [{ type: "back" }] });
   }
 
   // ---- Retest
 
   async function startRetest(report: string) {
     pickView.say("");
+    if (report.length > MAX_LENGTH) {
+      pickView.say("This text is too long to check. Paste the report of one session.");
+      return;
+    }
     const { items, skipped } = readRetestItems(report);
     retestItems = items;
     retestSkipped = skipped;
@@ -676,12 +1012,22 @@ export function openPicker(onClose: () => void): () => void {
   }
 
   function close() {
+    try {
+      if (scenario.get().isRecording) scenario.record(false);
+    } catch {
+      // The extension was updated or removed.
+    }
+    flowRecorder.set("off");
+    sendProblems();
+    pickView.closeVideo();
     listeners.abort();
     cancelAnimationFrame(frame);
+    problemList.close();
     host.remove();
     onClose();
     try {
       chrome.storage.local.onChanged.removeListener(showSession);
+      chrome.storage.local.onChanged.removeListener(syncScenario);
     } catch {
       // The extension was updated or removed while the inspector was open.
     }
@@ -696,6 +1042,8 @@ const isKeyboardClick = (event: Event) =>
 
 const isSame = (one: Snapshot, other: Snapshot) =>
   VALUE_NAMES.every((name) => one.values[name] === other.values[name]);
+
+const isSerious = ({ kind }: Problem) => kind !== "warning";
 
 const isTextField = (element: Element | null): element is HTMLTextAreaElement | HTMLInputElement =>
   element instanceof HTMLTextAreaElement ||

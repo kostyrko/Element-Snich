@@ -1,0 +1,15 @@
+body {
+  margin: 24px;
+  font: 16px system-ui;
+}
+
+form {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  max-width: 360px;
+}
+
+.card {
+  cursor: pointer;
+}
