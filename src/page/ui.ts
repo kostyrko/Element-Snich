@@ -6,13 +6,30 @@ const ICONS = {
   close: "M4 4l8 8M12 4l-8 8",
   move: "M5 4.5L1.5 8L5 11.5M11 4.5L14.5 8L11 11.5M1.5 8h13",
   down: "M4 6.5l4 4 4-4",
+  help: "M5.2 5.8a2.8 2.8 0 1 1 4.3 2.4C8.5 8.8 8 9.3 8 10.3M8 13v.1",
 };
+
+/** Parts of the documentation, by their ids in site/docs.html. */
+export type Topic =
+  | "start"
+  | "expected-value"
+  | "similar"
+  | "accessibility"
+  | "states"
+  | "problems"
+  | "more"
+  | "scenario"
+  | "expected"
+  | "playwright"
+  | "session"
+  | "video"
+  | "retest";
 
 /**
  * Buttons and messages for both views. Nothing here listens to events: picker.ts takes them before
  * the page can and passes them on.
  */
-export function createUi() {
+export function createUi(openDocs: (topic: Topic) => void) {
   const clicks = new WeakMap<Element, (clickCount: number) => void>();
   const live = create("p", "live");
   live.role = "status";
@@ -34,6 +51,13 @@ export function createUi() {
       const element = button("", onClick, "icon-button quiet");
       element.append(createPicture("icon", 16, [[ICONS[icon]]]));
       element.ariaLabel = element.title = label;
+      return element;
+    },
+
+    /** Opens the documentation in a new tab, at the part about one tool. */
+    help(topic: Topic, label: string) {
+      const element = button(label, () => openDocs(topic), "help");
+      element.ariaDescription = "Opens the documentation in a new tab";
       return element;
     },
 

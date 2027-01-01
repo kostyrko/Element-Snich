@@ -47,7 +47,8 @@ export function createVideoPart(ui: Ui, actions: VideoActions) {
   );
   const buttons = create("div", "buttons", start, stop, watch, remove);
   const usePage = create("p", "hint", "Press Esc to use the page. The video goes on.");
-  const element = create("div", "video", text, buttons, usePage);
+  const help = ui.help("video", "How Video works");
+  const element = create("div", "video", text, buttons, usePage, help);
   render();
 
   function render() {
@@ -58,6 +59,8 @@ export function createVideoPart(ui: Ui, actions: VideoActions) {
     element.classList.toggle("is-short", isOn || (state === "ready" && !video?.isOld));
     start.hidden = isOn || state === "ready";
     start.textContent = state === "failed" ? "Try again" : "Record video";
+    // Only before it starts, so that the row stays small.
+    help.hidden = video !== undefined;
     stop.hidden = !isOn || (state === "recording" && isWithScenario);
     stop.textContent = state === "asking" ? "Cancel video" : "Stop video";
     usePage.hidden = state !== "recording" || isWithScenario;

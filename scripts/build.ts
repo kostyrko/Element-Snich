@@ -5,6 +5,7 @@
 import { copyFile, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { build } from "vite";
+import { addDocs } from "./docs.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const isTest = process.argv.includes("--test");
@@ -48,6 +49,7 @@ for (const [index, [name, entry]] of Object.entries(scripts).entries()) {
 const axe = resolve(root, "node_modules/axe-core");
 await copyFile(`${axe}/axe.min.js`, `${outDir}/axe.js`);
 await copyFile(`${axe}/LICENSE`, `${outDir}/axe-LICENSE.txt`);
+await addDocs(`${outDir}/docs`);
 
 // The MCP server isn't part of the extension. It is one file, so that it only needs Node.
 const { version } = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));

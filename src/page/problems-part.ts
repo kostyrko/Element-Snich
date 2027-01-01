@@ -38,6 +38,7 @@ export function createProblemsPart(ui: Ui, startWatching: () => void, actions: P
     withAddress.element,
     withSteps.element,
     list,
+    ui.help("problems", "How Problems works"),
   );
 
   function render() {

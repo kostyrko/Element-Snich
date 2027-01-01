@@ -16,6 +16,6 @@
   },
   "action": { "default_title": "Open Element Snitch" },
   "content_security_policy": {
-    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:"
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src blob:"
   }
 }

@@ -327,6 +327,47 @@
   border-color: transparent;
 }
 
+/* Reads as a link, because it opens another page. */
+.help {
+  justify-self: start;
+  min-height: 24px;
+  padding: 0;
+  color: var(--quiet);
+  background: none;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.help:hover {
+  color: var(--ink);
+  background: none;
+  border-color: transparent;
+}
+
+.intro {
+  display: grid;
+  gap: 8px;
+  margin: 0 18px 12px;
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+
+.intro ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.intro .group,
+.intro .hint {
+  margin: 0;
+}
+
 .menu .quiet {
   color: var(--ink);
   text-align: left;
@@ -556,7 +597,8 @@ summary {
   border-radius: 12px;
 }
 
-.result-box .button:not(.primary) {
+.intro .button:not(.quiet),
+.result-box .button:not(.primary, .help) {
   background: var(--paper);
 }
 

@@ -33,6 +33,8 @@ Values stay as they were when you picked the element. The panel says when the pa
 
 A click on a measured value copies it. **More** has **Parent** and **Back to child**, for elements inside each other. Alt+Up and Alt+Down do the same.
 
+The question mark in the panel opens the documentation at the part you need, and each tool has its own link, such as **How Session works**. The documentation is inside the extension, so it works offline and describes the version you have.
+
 ### Create a test scenario
 
 1. Choose **Create a test scenario** and **Start recording**.
@@ -223,6 +225,7 @@ A screenshot is copied or saved separately, and is never part of the text. Only 
 | `src/page/logo.ts`                                     | The logo, for the panel and the icons                                                   |
 | `src/page/dom.ts`                                      | Questions about the page: parents, dialogs, frames, test IDs                            |
 | `src/mcp/`                                             | The MCP server, which reads saved packages                                              |
+| `scripts/docs.ts`                                      | Puts the documentation from `site/docs.html` into the extension and the website         |
 | `site/`, `scripts/site.ts`                             | The website, with the real inspector as its example                                     |
 | `tests/control-page/`                                  | A page whose correct numbers are set in its own CSS                                     |
 
@@ -246,9 +249,9 @@ CONTROL_FONT_SIZE=16px npm run test:browser
 
 ### Permissions
 
-| Permission  | Why                                                                                             |
-| ----------- | ----------------------------------------------------------------------------------------------- |
-| `activeTab` | Reads the current page, only after you open the inspector there                                 |
-| `scripting` | Adds the inspector to that page, and the watchers for problems and requests if you turn them on |
-| `storage`   | Keeps the findings of a test session, and your last choice of format, on your computer          |
-| `offscreen` | Optional. Records the video in a hidden page. Used from **Record video** until the video stops  |
+| Permission  | Why                                                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `activeTab` | Reads the current page, only after you open the inspector there                                                                |
+| `scripting` | Adds the inspector to that page, and the watchers for problems and requests if you turn them on                                |
+| `storage`   | Keeps the findings of a test session, your last choice of format, and that you closed the first instructions, on your computer |
+| `offscreen` | Optional. Records the video in a hidden page. Used from **Record video** until the video stops                                 |

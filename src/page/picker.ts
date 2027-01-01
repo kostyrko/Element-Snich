@@ -33,12 +33,14 @@ import {
   type KeptProblem,
   readChoice,
   readFlow,
+  readIntroSeen,
   readScenario,
   readSession,
   removeFinding,
   saveChoice,
   saveFinding,
   saveFlow,
+  saveIntroSeen,
   saveScenario,
   saveSession,
 } from "./session.ts";
@@ -47,7 +49,7 @@ import { type Snapshot, settle, takeSnapshot, VALUE_NAMES, type ValueName } from
 import { createStateRecorder, type StateRecorder } from "./states.ts";
 import { createStepRecorder, isInFrame, stepForVisit } from "./step-recorder.ts";
 import { remember, type Typed, withoutFieldValues, withoutTyped } from "./typed.ts";
-import { createUi } from "./ui.ts";
+import { createUi, type Topic } from "./ui.ts";
 
 // "idle" from the spec is the closed inspector: no overlay and no listeners.
 type State = Hover | Picked | Using;
@@ -128,7 +130,9 @@ export function openPicker(onClose: () => void): () => void {
 
   const overlay = createOverlay();
   const { host, root } = overlay;
-  const ui = createUi();
+  const openDocs = (topic: Topic) =>
+    chrome.runtime.sendMessage({ type: "open-docs", topic }).catch(() => {});
+  const ui = createUi(openDocs);
   const elementView = createElementView(ui, root, {
     parent,
     child,
@@ -145,6 +149,7 @@ export function openPicker(onClose: () => void): () => void {
     finishStates,
     pickColour,
     screenshot,
+    openDocs,
   });
   const pickView = createPickView(ui, root, currentAddress, {
     close,
@@ -156,6 +161,8 @@ export function openPicker(onClose: () => void): () => void {
     startVideo: () => askForVideo("start-video"),
     stopVideo: () => askForVideo("stop-video"),
     deleteVideo: () => askForVideo("delete-video"),
+    openDocs,
+    hideIntro: () => saveIntroSeen().catch(() => {}),
     openPackage: () => chrome.runtime.sendMessage({ type: "open-package" }).catch(() => {}),
     startRetest,
     retestAgain,
@@ -195,6 +202,7 @@ export function openPicker(onClose: () => void): () => void {
   showSession();
   showScenario().catch(() => {});
   readChoice().then(elementView.setChoice, () => {});
+  readIntroSeen().then(pickView.showIntro, () => {});
 
   // Keys pressed in a focused frame never get here, so Esc wouldn't work.
   const focused = document.activeElement;

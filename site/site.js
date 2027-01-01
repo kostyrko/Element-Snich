@@ -1,6 +1,7 @@
 // Runs the real inspector on this page. An extension has the "chrome" functions it needs, and a
 // page doesn't, so this gives it small ones that keep everything in this tab until it closes.
-const stored = new Map();
+// The page has its own instructions, so the panel doesn't start with them.
+const stored = new Map([["introSeen", true]]);
 const listeners = new Set();
 // Later, as in Chrome. Until then the inspector can still be in the middle of its own changes.
 const changed = () =>
@@ -32,6 +33,7 @@ globalThis.chrome = {
         await addScript("watch-flow.js");
       }
       if (message.type === "recording-tab") return { isHere: false, typed: [] };
+      if (message.type === "open-docs") open(`docs.html#${message.topic}`, "_blank", "noopener");
       if (message.type === "reload") location.reload();
     },
   },

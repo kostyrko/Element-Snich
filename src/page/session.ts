@@ -87,6 +87,11 @@ export const readChoice = async (): Promise<unknown> =>
   (await chrome.storage.local.get<Record<string, unknown>>("choice")).choice;
 export const saveChoice = (choice: string) => chrome.storage.local.set({ choice });
 
+/** Whether the tester has closed the few lines about how to start. */
+export const readIntroSeen = async (): Promise<boolean> =>
+  (await chrome.storage.local.get<Record<string, unknown>>("introSeen")).introSeen === true;
+export const saveIntroSeen = () => chrome.storage.local.set({ introSeen: true });
+
 /** The reports as they may leave the computer: with an address only when the tester agreed. */
 export const withAllowedAddress = (report: Report, includeAddress: boolean): Report => {
   if (report.keepAddress || includeAddress) return report;

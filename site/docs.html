@@ -25,7 +25,7 @@
         <h1>Documentation</h1>
         <p class="lead">
           Every tool: what it’s for, how to use it, and an example. New here?
-          <a href="./#install">Install it</a>, then start with <a href="#pick">Pick an element</a>.
+          <a href="./#install">Install it</a>, then <a href="#start">start here</a>.
         </p>
       </div>
     </header>
@@ -33,6 +33,13 @@
     <div class="manual">
       <nav class="contents" aria-label="Tools">
         <ul>
+          <li>
+            <a href="#start">Start here</a>
+            <ul>
+              <li><a href="#which">Which tool to use when</a></li>
+              <li><a href="#well">Use it well</a></li>
+            </ul>
+          </li>
           <li>
             <a href="#report">Report a bug</a>
             <ul>
@@ -81,6 +88,43 @@
         </ul>
       </nav>
       <main>
+      <section id="start" aria-labelledby="start-title">
+        <h2 id="start-title">Start here</h2>
+        <p>Your first bug report takes about a minute:</p>
+        <ol>
+          <li>In Chrome, click the puzzle piece and pin Element Snitch. Its icon is a whistle.</li>
+          <li>Open the page you test and click the whistle. The panel opens in the corner.</li>
+          <li>Click what looks wrong on the page. The panel shows its size, font and colours.</li>
+          <li>Type what it should be under <em>To be</em>, and choose <em>Copy report</em>.</li>
+          <li>Paste the report into your tracker. Press Esc until the panel closes.</li>
+        </ol>
+        <p>The question mark in the panel opens this documentation. Each tool also has a link to its own part, such as <em>How Session works</em>.</p>
+        <section id="which" aria-labelledby="which-title">
+          <h3 id="which-title">Which tool to use when</h3>
+          <dl class="meanings">
+            <dt>Something looks wrong</dt><dd><a href="#pick">Pick it</a> and <a href="#expected-value">say what it should be</a>.</dd>
+            <dt>It looks different from the others</dt><dd><a href="#similar">Similar</a> tells you what differs.</dd>
+            <dt>It’s hard to read or to press</dt><dd><a href="#accessibility">Accessibility</a> checks it.</dd>
+            <dt>Nothing happens on hover or focus</dt><dd><a href="#states">States</a> records what changes.</dd>
+            <dt>Something doesn’t work</dt><dd><a href="#problems">Problems</a> lists errors and failed requests.</dd>
+            <dt>You found many bugs</dt><dd>Collect them in a <a href="#session">session</a> and send one <a href="#package">package</a>.</dd>
+            <dt>A bug was fixed</dt><dd>Paste the old report into <a href="#retest">Retest</a>.</dd>
+            <dt>You need a test case</dt><dd><a href="#scenario">Record the steps</a> while you use the page.</dd>
+            <dt>You write automated tests</dt><dd><a href="#playwright">Make Playwright tests</a> from bugs and scenarios.</dd>
+          </dl>
+        </section>
+        <section id="well" aria-labelledby="well-title">
+          <h3 id="well-title">Use it well</h3>
+          <ul>
+            <li><strong>Always fill in <em>To be</em>.</strong> Then the report says what is wrong, and Retest can check the fix.</li>
+            <li><strong>Don’t know the right value?</strong> Run <em>Similar</em>. It can fill in what the other elements have.</li>
+            <li><strong>Turn on <em>Problems</em> before you start,</strong> then choose <em>Reload and watch</em>. Errors from before aren’t listed.</li>
+            <li><strong>Start a scenario from a fresh page,</strong> and add an expected result after each important step.</li>
+            <li><strong>Include the page address</strong> in <em>More</em> when somebody else has to find the page, or when you make a Playwright test.</li>
+            <li><strong>Read before you share.</strong> Names, requests and videos can show private data.</li>
+          </ul>
+        </section>
+      </section>
       <section id="report" aria-labelledby="report-title">
         <h2 id="report-title">Report a bug</h2>
         <section id="pick" aria-labelledby="pick-title">

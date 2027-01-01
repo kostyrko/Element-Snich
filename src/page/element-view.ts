@@ -20,7 +20,7 @@ import { currentAddress } from "./session.ts";
 import type { Difference } from "./similar.ts";
 import type { Snapshot, ValueName } from "./snapshot.ts";
 import { STATES, type StateName } from "./states.ts";
-import { createCheckbox, createMoveButton, createStepsChoice, type Ui } from "./ui.ts";
+import { createCheckbox, createMoveButton, createStepsChoice, type Topic, type Ui } from "./ui.ts";
 
 /** In the order of the panel. The first ones are always shown, the others on request. */
 const LABELS: [ValueName, string][] = [
@@ -46,11 +46,22 @@ const CHECK_HINTS = {
   Accessibility: "Can people read it and press it?",
   States: "Does it change on hover, focus or press?",
 };
+const CHECK_TOPICS: Record<CheckName, Topic> = {
+  Problems: "problems",
+  Similar: "similar",
+  Accessibility: "accessibility",
+  States: "states",
+};
 
 const WRITE_PATH = "Write the page's path in it, or include the page address in More.";
 
 const TABS = ["Values", "Checks", "More"] as const;
 type Tab = (typeof TABS)[number];
+const TAB_TOPICS: Record<Tab, Topic> = {
+  Values: "expected-value",
+  Checks: "similar",
+  More: "more",
+};
 
 /** What the main button does. It remembers the last choice. */
 const ADD = "Add to session";
@@ -72,6 +83,7 @@ export interface ElementActions {
   refresh: () => void;
   pickAgain: () => void;
   close: () => void;
+  openDocs: (topic: Topic) => void;
   addToSession: () => void;
   saveChoice: (choice: Choice) => void;
   /** Runs a check, which then calls showResult. */
@@ -125,6 +137,7 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
   let problemCount: number | undefined;
   let choice: Choice = "Bug ticket";
   let showsAll = false;
+  let shownTab: Tab = "Values";
 
   const name = create("h2", "name");
   name.id = "name";
@@ -255,6 +268,7 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
       createPicture("logo", 32, LOGO),
       name,
       ui.button("Pick again", actions.pickAgain, "quiet"),
+      ui.iconButton("help", "Help", () => actions.openDocs(TAB_TOPICS[shownTab])),
       ui.iconButton("close", "Close", actions.close),
     ),
     tabBar,
@@ -281,6 +295,7 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
   ];
 
   function showTab(tab: Tab) {
+    shownTab = tab;
     for (const option of tabs) {
       parts[option.tab].hidden = option.tab !== tab;
       option.button.ariaPressed = String(option.tab === tab);
@@ -333,7 +348,8 @@ export function createElementView(ui: Ui, root: ShadowRoot, actions: ElementActi
     const lines = create("ul", "lines");
     const more = create("div", "buttons");
     const include = createCheckbox("Include in report");
-    const result = create("div", "result-box", lines, more, include.element);
+    const help = ui.help(CHECK_TOPICS[checkName], `How ${checkName} works`);
+    const result = create("div", "result-box", lines, more, include.element, help);
     result.hidden = true;
     return {
       name: checkName,

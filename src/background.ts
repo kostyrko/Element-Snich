@@ -72,6 +72,10 @@ chrome.runtime.onMessage.addListener((message, { tab }, respond) => {
   if (message.type === "open-package") {
     chrome.tabs.create({ url: "package.html", index: tab.index + 1, openerTabId: tab.id });
   }
+  if (message.type === "open-docs") {
+    const url = `docs/docs.html#${message.topic}`;
+    chrome.tabs.create({ url, index: tab.index + 1, openerTabId: tab.id });
+  }
   if (message.type === "reload") reloadAndOpen(tab.id);
   if (message.type === "record") {
     record(tab.id, message.isOn, message.requests).then(

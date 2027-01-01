@@ -16,15 +16,18 @@ import {
 } from "./retest-run.ts";
 import { createScenarioPart, type ScenarioActions } from "./scenario-part.ts";
 import { type Finding, type Session, withAllowedAddress } from "./session.ts";
-import { createCheckbox, createMoveButton, createSelect, type Ui } from "./ui.ts";
+import { createCheckbox, createMoveButton, createSelect, type Topic, type Ui } from "./ui.ts";
 import { createVideoPart } from "./video-part.ts";
 
-const HINT = "Click an element. Esc closes.";
+const HINT = "Click an element";
 
 export interface PickActions extends ProblemActions, ScenarioActions {
   /** `true` for a scenario, `false` for a bug report. */
   chooseScenario: (isScenario: boolean) => void;
   close: () => void;
+  openDocs: (topic: Topic) => void;
+  /** The tester knows how to start. */
+  hideIntro: () => void;
   saveSession: (session: Session) => void;
   saveFinding: (finding: Finding) => void;
   removeFinding: (finding: Finding) => void;
@@ -86,6 +89,39 @@ export function createPickView(
   const scenarioPart = createScenarioPart(ui, root, actions, copy, (text, name, type) => {
     say(`Saved ${saveText(text, name, type)}`);
   });
+  const closeIntro = () => {
+    intro.remove();
+    actions.hideIntro();
+  };
+  const intro = create(
+    "div",
+    "intro",
+    create("h2", "group", "New here?"),
+    create(
+      "ol",
+      "",
+      create("li", "", "Click anything on the page to see its size, font and colours."),
+      create("li", "", "Type what it should be."),
+      create("li", "", "Copy the finished bug report."),
+    ),
+    create("p", "hint", "For a test case, choose Create a test scenario and use the page."),
+    create(
+      "div",
+      "buttons",
+      ui.button("Got it", () => {
+        closeIntro();
+        bugButton.focus({ preventScroll: true });
+      }),
+      ui.button(
+        "See all it can do",
+        () => {
+          closeIntro();
+          actions.openDocs("start");
+        },
+        "quiet",
+      ),
+    ),
+  );
   const sessionButton = ui.button("Session (0)", () =>
     open(part === "session" ? undefined : "session"),
   );
@@ -162,6 +198,7 @@ export function createPickView(
     includeAddress.element,
     list,
     create("div", "buttons", undo, packageButton, clear),
+    ui.help("session", "How Session works"),
   );
   const format = createSelect("Session format", Object.keys(FORMATS));
   const copySession = ui.button(
@@ -203,6 +240,7 @@ export function createPickView(
     summary,
     resultList,
     resultButtons,
+    ui.help("retest", "How Retest works"),
   );
   const status = create("p", "status");
 
@@ -220,6 +258,7 @@ export function createPickView(
       createPicture("logo", 32, LOGO),
       hint,
       move.button,
+      ui.iconButton("help", "Help", () => actions.openDocs("start")),
       ui.iconButton("close", "Close", actions.close),
     ),
     purpose,
@@ -440,6 +479,10 @@ export function createPickView(
       scenarioButton.ariaPressed = String(isScenario);
       bugBar.hidden = isScenario;
       scenarioPart.element.hidden = !isScenario;
+    },
+
+    showIntro(isSeen: boolean) {
+      if (!isSeen) purpose.before(intro);
     },
 
     /** Says what the next click is for. */

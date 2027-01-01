@@ -192,9 +192,12 @@ export const test = base.extend<{
   context: BrowserContext;
   inspector: Inspector;
   extension: string;
+  /** Somebody who opens it for the first time, and sees how to start. */
+  isNew: boolean;
 }>({
   extension: [TEST_BUILD, { option: true }],
-  context: async ({ extension }, use) => {
+  isNew: [false, { option: true }],
+  context: async ({ extension, isNew }, use) => {
     // An empty path gives every test a fresh profile.
     const context = await chromium.launchPersistentContext("", {
       channel: "chromium",
@@ -211,6 +214,7 @@ export const test = base.extend<{
     await expect
       .poll(() => worker.evaluate(() => chrome.action.onClicked.hasListeners()))
       .toBe(true);
+    if (!isNew) await worker.evaluate(() => chrome.storage.local.set({ introSeen: true }));
     await use(context);
     await context.close();
   },

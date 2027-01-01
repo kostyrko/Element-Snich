@@ -88,6 +88,7 @@ export function createScenarioPart(
       videoHint,
     ),
     create("div", "buttons", start),
+    ui.help("scenario", "How test scenarios work"),
   );
 
   const stop = ui.button("Stop", (clicks) => record(false, clicks), "primary");
@@ -113,6 +114,7 @@ export function createScenarioPart(
       "buttons",
       ui.button("Cancel", () => cancelExpected()),
     ),
+    ui.help("expected", "How expected results work"),
   );
 
   const name = create("input", "field");
@@ -152,6 +154,7 @@ export function createScenarioPart(
       ui.button("Make a package", actions.openPackage),
       clear,
     ),
+    ui.help("playwright", "How Playwright tests work"),
   );
   const format = createSelect("Scenario format", Object.keys(SCENARIO_FORMATS));
   const requestsOption = [...format.options].find(({ value }) => value === "Requests");
