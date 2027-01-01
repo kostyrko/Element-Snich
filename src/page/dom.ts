@@ -33,6 +33,15 @@ export function mountPointFor(element: Element): Element {
   return document.documentElement;
 }
 
+/** Offers a file for download. */
+export function saveFile(content: Blob, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(content);
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
 /** Says which part of a picked element can't be seen from here. */
 export function coverageNotice(element: Element): string {
   if (isFrame(element)) {
@@ -72,3 +81,11 @@ export function textOf(element: Element): string | undefined {
   if (!short) return undefined;
   return short.length > MAX_TEXT ? `${short.slice(0, MAX_TEXT)}…` : short;
 }
+
+export const EDITOR = "[contenteditable]:not([contenteditable=false])";
+/** Fields that a page makes itself. What is in them is text, but the tester typed it. */
+export const TYPED_IN = `${EDITOR}, [role=textbox], [role=searchbox], [role=spinbutton]`;
+
+/** What is drawn there can come from somewhere else. */
+export const hasShadow = (element: Element) =>
+  element instanceof HTMLElement && Boolean(chrome.dom?.openOrClosedShadowRoot(element));

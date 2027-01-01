@@ -1,0 +1,47 @@
+<!-- biome-ignore-all lint/a11y: these mistakes are common on real pages -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Thank you</title>
+    <link rel="stylesheet" href="names.css" />
+  </head>
+  <body>
+    <!-- Names that are easy to get wrong. Each element with data-try is looked for by Playwright. -->
+    <main>
+      <h1 data-try>Names</h1>
+      <div data-try role="alert">Saved!</div>
+      <div data-try role="status" aria-label="State">All is well</div>
+      <div class="box"><div data-try>Hello</div></div>
+      <div><p>Delete</p><button type="button">Delete</button></div>
+      <p data-try>Delete</p>
+      <button data-try type="button">Close <span aria-hidden="true">×</span></button>
+      <button data-try type="button" class="icon">Print</button>
+      <button data-try type="button"><span class="part">A</span><span class="part">B</span></button>
+      <button data-try type="button">Add</button><button data-try type="button">Add</button>
+      <a data-try href="/shop.html"><img src="/none.png" alt="Home" />Home page</a>
+      <label for="q">Search</label><input data-try id="q" /><button type="button" aria-label="Search">Go</button>
+      <p>City</p><label data-try for="city">City</label><input data-try id="city" />
+      <label class="needed" for="mail">Mail</label><input data-try id="mail" />
+      <label for="two">First</label><label for="two">Second</label><input data-try id="two" />
+      <label><input data-try type="radio" name="size" /> Small</label>
+      <input data-try type="radio" name="size" />
+      <details><summary data-try>More</summary><p>Inside</p></details>
+      <fieldset data-try disabled><legend>Off</legend><input aria-label="Quiet" /></fieldset>
+      <div data-try><p aria-label="X">Text</p><div role="checkbox" aria-checked="true" tabindex="0">Tick</div><input title="Title" placeholder="Hint" /></div>
+      <table role="grid"><tbody data-try><tr><td>One</td><td>Two</td></tr></tbody></table>
+      <div data-try role="main"><header><p>Top</p><p>Bar</p></header></div>
+      <div aria-hidden="true"><button data-try type="button">Unheard</button></div>
+      <p data-try>Write to &lt;name&gt;</p>
+      <label for="area">Area m²</label><input id="area" value="12" />
+      <p id="zoomed" class="zoomed">Zoomed</p>
+      <span id="inline">Inline<span class="block">Block</span></span>
+      <form id="private">
+        <p>A form</p>
+        <div id="editor" contenteditable>Old private note</div>
+        <label>Name <input id="typed" value="Margaret Private" /></label>
+        <p id="echo">Hello Margaret Private</p>
+      </form>
+    </main>
+  </body>
+</html>

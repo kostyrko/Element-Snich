@@ -1,0 +1,162 @@
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#082637, #eef8fa);
+  --quiet: light-dark(#4a6271, #a9c1cb);
+  --line: light-dark(#cfe0e5, #27485a);
+  --accent: light-dark(#006876, #52e0e6);
+  --on-accent: light-dark(#fff, #082637);
+  --soft: light-dark(#eaf4f6, #123447);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: a hidden thing is hidden. */
+  display: none !important;
+}
+
+body {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+  color: var(--text);
+  background: light-dark(#fff, #0b2433);
+  font:
+    16px / 1.5 system-ui,
+    sans-serif;
+}
+
+header {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+p {
+  margin: 4px 0;
+}
+
+header p,
+.hint,
+.size {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+main {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 40px;
+}
+
+@media (width < 760px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.part {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 0;
+}
+
+.part.nested {
+  padding-left: 26px;
+}
+
+.part.nested.deep {
+  padding-left: 52px;
+}
+
+.part:has(:disabled) {
+  color: var(--quiet);
+}
+
+input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  translate: 0 2px;
+}
+
+button {
+  margin: 20px 0 8px;
+  padding: 11px 20px;
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 650;
+  background: var(--accent);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+video,
+details img {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+video {
+  width: 100%;
+  background: #000;
+}
+
+details {
+  border-bottom: 1px solid var(--line);
+}
+
+summary {
+  padding: 9px 0;
+  cursor: pointer;
+}
+
+.file {
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 0 9px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.size {
+  margin-left: 8px;
+}
+
+pre {
+  max-height: 360px;
+  margin: 0 0 12px;
+  padding: 12px;
+  overflow: auto;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--soft);
+  border-radius: 8px;
+}

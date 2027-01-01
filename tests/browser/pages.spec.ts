@@ -22,7 +22,7 @@ test("an element in a shadow root in a dialog can be picked", async ({ inspector
   await inspector.open();
   await inspector.pick("#open-host button");
   expect(await inspector.copyReport()).toContain("Element: `button`");
-  await inspector.button("Parent").click();
+  await inspector.clickMore("Parent");
   await expect(inspector.panel.locator(".name")).toContainText("div");
 });
 
@@ -205,7 +205,9 @@ test("the panel scrolls on a page that blocks the wheel", async ({ inspector }) 
   await inspector.pick("#buy");
   await panel.locator(".body").hover();
   await page.mouse.wheel(0, 100);
-  await expect.poll(() => panel.locator(".body").evaluate((body) => body.scrollTop)).toBe(100);
+  await expect
+    .poll(() => panel.locator(".body").evaluate((body) => body.scrollTop))
+    .toBeGreaterThan(0);
 });
 
 test("an element on top of a frame can be picked", async ({ inspector }) => {

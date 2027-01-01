@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Basket</title>
+    <link rel="stylesheet" href="basket.css" />
+  </head>
+  <body>
+    <header><a href="/shop.html">Shop: "home" `1` ${x}</a></header>
+    <main>
+      <h1>Your basket</h1>
+      <ul id="items">
+        <li>Tea <button type="button">Remove</button></li>
+        <li><strong>Coffee</strong> with #1 taste <button type="button" aria-label="Remove coffee">×</button></li>
+        <li class="new">Sugar</li>
+      </ul>
+      <table id="prices">
+        <thead><tr><th>Name</th><th>Price</th></tr></thead>
+        <tbody>
+          <tr><td>Tea</td><td>4.50 €</td></tr>
+          <tr><td>It's: "good" \ coffee</td><td><b>12</b>.00 €</td></tr>
+        </tbody>
+      </table>
+      <form id="delivery">
+        <h2>Delivery</h2>
+        <label>Name <input id="who" value="Filled Before" /></label>
+        <label for="note">Note</label><textarea id="note"></textarea>
+        <label>Way <select id="way"><option>Post</option><option selected>Courier</option></select></label>
+        <label><input id="gift" type="checkbox" /> It is a gift</label>
+        <label><input id="fast" type="checkbox" checked /> Fast</label>
+        <input placeholder="Code" /><input type="date" aria-label="Day" />
+        <p>/all/</p>
+        <p>yes</p>
+        <div>Total <div class="total" data-testid="total">16.50 €<span hidden>old</span></div> with tax</div>
+        <p>An <em>old</em> <code>CODE</code></p>
+        <p class="shout">free delivery</p>
+        <button type="submit" disabled>Order</button>
+        <div hidden>Secret</div><div class="unseen">Not seen</div>
+      </form>
+      <div id="card" class="card"><div>Gift <span>card</span></div><div>10 €</div></div>
+      <div class="card"><div>Gift card</div><div>20 €</div></div>
+      <p id="wide">Wide <a href="/shop.html" id="hover">Look here</a></p>
+    </main>
+    <footer>© Shop</footer>
+  </body>
+</html>

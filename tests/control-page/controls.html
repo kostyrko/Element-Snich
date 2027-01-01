@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Controls</title>
+    <link rel="stylesheet" href="shop.css" />
+    <script src="controls.js" defer></script>
+  </head>
+  <body>
+    <div id="wrapper">
+      <label for="email">Email <span id="mirror"></span></label>
+      <input id="email" />
+    </div>
+    <button id="continue" type="button">Continue as nobody</button>
+    <div class="card" id="settings">
+      <!-- biome-ignore lint/a11y/noSvgWithoutTitle: many pages have icons without a name. -->
+      <svg id="cog" width="20" height="20"><path d="M0 0h20v20H0z" /></svg>
+      <span>Settings</span>
+    </div>
+    <button id="delete" type="button">
+      <svg width="20" height="20"><title>Delete row</title><path d="M0 0h20v20H0z" /></svg>
+    </button>
+    <button id="bold" type="button">&lt;b&gt; Bold</button>
+    <button id="toggle" type="button">Show more</button>
+    <ul><li id="suggestion">London</li></ul>
+    <div id="editor" contenteditable="true" title="Message"></div>
+    <p id="sent"></p>
+    <dialog id="dialog">A dialog</dialog>
+    <button id="open" type="button">Open dialog</button>
+    <iframe id="frame" src="/paid.html" title="Card payment"></iframe>
+  </body>
+</html>

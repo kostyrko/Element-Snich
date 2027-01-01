@@ -1,0 +1,31 @@
+/* Sizes without the padding, as browsers do by default. */
+.card {
+  width: 200px;
+  height: 50px;
+  padding: 10px 16px;
+  margin-bottom: 8px;
+  font-family: "Open Sans", Arial, sans-serif;
+  color: rgb(10 20 30 / 50%);
+  border: 1px solid rgb(0 0 0);
+}
+
+.new::after {
+  content: " (new)";
+}
+
+.shout {
+  text-transform: uppercase;
+}
+
+#hover:hover {
+  color: rgb(200 0 0);
+}
+
+.unseen {
+  visibility: hidden;
+}
+
+/* So that a click is on the card itself. */
+.card * {
+  pointer-events: none;
+}

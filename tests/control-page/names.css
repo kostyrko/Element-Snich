@@ -1,0 +1,22 @@
+.part {
+  display: inline-block;
+}
+
+.icon::before {
+  content: "★ ";
+}
+
+.needed::after {
+  content: "*";
+}
+
+.zoomed {
+  width: 80px;
+  padding: 10px;
+  zoom: 1.5;
+}
+
+.block {
+  display: block;
+  height: 40px;
+}

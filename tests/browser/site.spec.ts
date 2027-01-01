@@ -1,5 +1,5 @@
 // The website, with the real inspector on it. It uses the test build, to look into the panel.
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
 
@@ -46,6 +46,7 @@ test("the example's three mistakes can be found, fixed and retested", async ({ p
   const panel = panelOf(page);
   await start(page);
   await pick(page, ".sample li:last-child button");
+  await click(page, "Checks");
   await click(page, "Similar");
   await expect(panel).toContainText("height: 3 of 4 have 40px, this one has 36px.");
   // The instructions and the example stay readable beside the panel.
@@ -55,16 +56,17 @@ test("the example's three mistakes can be found, fixed and retested", async ({ p
   ];
   expect((sampleBox?.x ?? 0) + (sampleBox?.width ?? 0)).toBeLessThan(panelBox?.x ?? 0);
   await click(page, "Expect height 40px");
+  await click(page, "More ways to copy");
   await click(page, "Add to session");
 
   await pick(page, ".sample .terms");
+  await click(page, "Checks");
   await click(page, "Accessibility");
   await expect(panel).toContainText("Contrast is 2.21, needed is 4.5.");
   await click(page, "Pick again");
 
   await pick(page, ".sample h3");
-  await click(page, "Expect font size");
-  await page.keyboard.type("20");
+  await panel.getByLabel("Expected font size").fill("20");
   await expect(panel).toContainText("2 px smaller than expected");
   await click(page, "Add to session");
 
@@ -75,7 +77,7 @@ test("the example's three mistakes can be found, fixed and retested", async ({ p
   // The report on the page is a real one, only shorter. The window has another size here.
   const example = await page.locator("pre").innerText();
   for (const line of example.split("\n")) {
-    if (!line.startsWith("- Viewport")) expect(report).toContain(line);
+    if (!line.startsWith("1. Open the page")) expect(report).toContain(line);
   }
 
   await click(page, "Close");
@@ -87,40 +89,79 @@ test("the example's three mistakes can be found, fixed and retested", async ({ p
   await expect(panel).toContainText("Pass: 2");
 });
 
-for (const colorScheme of ["light", "dark"] as const) {
-  for (const width of [320, 390, 768, 1280]) {
-    test(`fits ${width} px and is accessible, ${colorScheme}`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme });
-      await page.setViewportSize({ width, height: 800 });
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      await page.addScriptTag({ path: resolve(root, "node_modules/axe-core/axe.min.js") });
-      const problems = await page.evaluate(async () => {
-        // The example's pale line is one of its mistakes.
-        const { violations } = await (
-          window as unknown as { axe: typeof import("axe-core") }
-        ).axe.run({ exclude: [".sample .terms"] });
-        return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html)}`);
-      });
-      expect(problems).toEqual([]);
-    });
-  }
-}
-
-test("every link and file on the page exists", async ({ page }) => {
-  const missing = await page.evaluate(async () => {
-    const urls = [...document.querySelectorAll("[href], [src], [srcset]")].map((element) => {
-      const name = ["href", "src", "srcset"].find((attribute) => element.hasAttribute(attribute));
-      return new URL(element.getAttribute(name ?? "") ?? "", location.href);
-    });
-    const results = await Promise.all(
-      urls
-        .filter(({ origin }) => origin === location.origin)
-        .map(async (url) => {
-          const isThere = (await fetch(url).catch(() => undefined))?.ok;
-          return isThere && (!url.hash || document.querySelector(url.hash)) ? [] : [url.href];
-        }),
-    );
-    return results.flat();
-  });
-  expect(missing).toEqual([]);
+test("the example can be recorded as a test scenario", async ({ page }) => {
+  const panel = panelOf(page);
+  await start(page);
+  await click(page, "Create a test scenario");
+  await click(page, "Start recording");
+  await page.locator(".sample li:nth-child(2) button").click();
+  await expect(panel).toContainText("Recording: 1 step");
+  await click(page, "Stop");
+  await expect(panel.getByLabel("Step 2", { exact: true })).toHaveValue(
+    /^Click the .*"Add" button/,
+  );
 });
+
+test("the documentation uses the names that the panel has", async ({ page }) => {
+  await page.goto("https://localhost/Element-Snich/docs.html");
+  const names = new Set(await page.locator("main em").allInnerTexts());
+  const files = ["page", "package"].map((folder) => resolve(root, "src", folder));
+  const sources = await Promise.all(
+    files.map(async (folder) => {
+      const inside = (await readdir(folder)).filter((name) => name.endsWith(".ts"));
+      return Promise.all(inside.map((name) => readFile(resolve(folder, name), "utf8")));
+    }),
+  );
+  const code = sources.flat().join("\n");
+  // These are put together from two parts.
+  const known = ["Show all 13 values", "Copy as Playwright test", "Save .spec.ts"];
+  const plain = (name: string) => name.replace("’", "'");
+  const wrong = [...names].filter((name) => !known.includes(name) && !code.includes(plain(name)));
+  expect(names.size).toBeGreaterThan(30);
+  expect(wrong).toEqual([]);
+});
+
+for (const name of ["", "docs.html"]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    for (const width of [320, 390, 768, 1280]) {
+      test(`fits ${width} px and is accessible, ${colorScheme} ${name}`, async ({ page }) => {
+        await page.goto(`https://localhost/Element-Snich/${name}`);
+        await page.emulateMedia({ colorScheme });
+        await page.setViewportSize({ width, height: 800 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        await page.addScriptTag({ path: resolve(root, "node_modules/axe-core/axe.min.js") });
+        const problems = await page.evaluate(async () => {
+          // The example's pale line is one of its mistakes.
+          const { violations } = await (
+            window as unknown as { axe: typeof import("axe-core") }
+          ).axe.run({ exclude: [".sample .terms"] });
+          return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html)}`);
+        });
+        expect(problems).toEqual([]);
+      });
+    }
+  }
+
+  test(`every link and file on the page exists ${name}`, async ({ page }) => {
+    await page.goto(`https://localhost/Element-Snich/${name}`);
+    const missing = await page.evaluate(async () => {
+      const urls = [...document.querySelectorAll("[href], [src], [srcset]")].map((element) => {
+        const name = ["href", "src", "srcset"].find((attribute) => element.hasAttribute(attribute));
+        return new URL(element.getAttribute(name ?? "") ?? "", location.href);
+      });
+      const results = await Promise.all(
+        urls
+          .filter(({ origin }) => origin === location.origin)
+          .map(async (url) => {
+            const answer = await fetch(url).catch(() => undefined);
+            if (!answer?.ok) return [url.href];
+            if (!url.hash) return [];
+            const target = new DOMParser().parseFromString(await answer.text(), "text/html");
+            return target.querySelector(url.hash) ? [] : [url.href];
+          }),
+      );
+      return results.flat();
+    });
+    expect(missing).toEqual([]);
+  });
+}

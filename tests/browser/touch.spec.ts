@@ -20,12 +20,12 @@ test("the tap that picks an element doesn't press the panel or reach the page", 
   };
   await inspector.open();
   // The Close button appears here.
-  await tap(1224, 42);
+  await tap(1229, 313);
   await expect(panel).toBeVisible();
   await page.waitForTimeout(400);
   await expect(panel).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([]);
 
-  await tap(1224, 42);
+  await tap(1229, 313);
   await expect(inspector.host).toHaveCount(0);
 });

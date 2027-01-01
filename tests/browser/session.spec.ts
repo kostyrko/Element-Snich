@@ -1,10 +1,11 @@
 // Test session and retest.
+import { readFile } from "node:fs/promises";
 import { expect, type Inspector, test } from "./fixtures.ts";
 
 const add = async (inspector: Inspector, selector: string, note: string) => {
   await inspector.pick(selector);
   await inspector.panel.getByLabel("Expected result").fill(note);
-  await inspector.button("Add to session").click();
+  await inspector.choose("Add to session");
   await expect(inspector.pickView.locator(".status")).toContainText("Saved as finding");
 };
 const press = (inspector: Inspector, name: string | RegExp) =>
@@ -36,8 +37,8 @@ test("a session survives a reload, and can be edited and copied", async ({
   await expect(pickView.locator(".status")).toContainText("Copied 2 findings");
   const report = await readClipboard(inspector);
   expect(report).toContain("# Checkout bug bash");
-  expect(report).toContain("## 1. Label is 14 px");
-  expect(report).toContain("## 2. As wide as the button");
+  expect(report).toContain("## 1. button: expected “Label is 14 px”");
+  expect(report).toContain("## 2. input: expected “As wide as the button”");
   for (const secret of ["FICTIONAL", "127.0.0.1", "token"]) expect(report).not.toContain(secret);
 });
 
@@ -87,12 +88,12 @@ test("nothing typed is lost when saving fails", async ({ inspector }) => {
   await inspector.runInExtension(
     "chrome.storage.local.set = () => Promise.reject(new Error('full'))",
   );
-  await inspector.button("Add to session").click();
+  await inspector.choose("Add to session");
   await expect(inspector.panel.locator(".status")).toContainText("Couldn't save it");
   await expect(inspector.panel.getByLabel("Expected result")).toHaveValue("Keep me");
 });
 
-const reportFor = async (inspector: Inspector, format = "Markdown") => {
+const reportFor = async (inspector: Inspector, format = "Bug ticket") => {
   await inspector.open();
   await inspector.pick("#buy");
   await inspector.expectValue("Font size", "16");
@@ -107,7 +108,7 @@ const startRetest = async (inspector: Inspector, report: string) => {
   await press(inspector, /^Check$/);
 };
 
-for (const format of ["Markdown", "JSON", "Prompt for AI"]) {
+for (const format of ["Bug ticket", "JSON", "Prompt for AI"]) {
   test(`retest finds the element from a ${format} report and shows fail, then pass`, async ({
     inspector,
   }) => {
@@ -203,7 +204,7 @@ test("retest keeps the report's numbers and doesn't judge findings from another 
   await press(inspector, "Session (0)");
   await pickView.getByLabel("Save the page address").check();
   await inspector.pick("#card");
-  await inspector.button("Add to session").click();
+  await inspector.choose("Add to session");
   await add(inspector, "#buy", "Too pale\nShould be darker");
   await press(inspector, /^Session/);
   await press(inspector, "Copy session (2)");
@@ -250,12 +251,11 @@ test("retest never says Pass for words, hidden elements or hover values", async 
   await press(inspector, /^Retest$/);
 
   await inspector.point("#odd");
-  await expect(inspector.tooltip).toContainText("background rgb(0, 0, 255)");
+  await expect(inspector.tooltip).toContainText("background #0000ff");
   await inspector.pick("#odd");
   await page.mouse.move(600, 700);
-  await expect(inspector.panel.locator(".notice")).toContainText("looks different");
-  await inspector.button("Expect background").click();
-  await page.keyboard.type("rgb(200, 200, 200)");
+  await expect(inspector.panel.locator(".notice")).toContainText("hover state");
+  await inspector.expectValue("Background", "rgb(200, 200, 200)");
   const onHover = await inspector.copyReport();
   await inspector.button("Pick again").click();
   await startRetest(inspector, onHover);
@@ -274,7 +274,7 @@ test("retest doesn't accept another test ID in the same place", async ({ inspect
   const { page, pickView, panel } = inspector;
   await inspector.open();
   await inspector.pick("#buy");
-  await panel.getByText("Add to report").click();
+  await inspector.button("More").click();
   await panel.getByLabel(/Include test ID/).check();
   await inspector.expectValue("Font size", "14");
   const report = await inspector.copyReport();
@@ -337,4 +337,31 @@ test("the saved address is shown, also after the page has changed it", async ({ 
   await press(inspector, /^Session/);
   await expect(pickView.getByLabel("Save the page address")).toBeVisible();
   await expect(pickView.locator(".check:visible")).toContainText("/reset/FICTIONAL");
+});
+
+test("a session can be saved as a .feature file", async ({ inspector }) => {
+  const { page, pickView } = inspector;
+  await inspector.open();
+  await add(inspector, "#buy", "Label is 14 px");
+  await add(inspector, "#card", "Wider");
+  await press(inspector, "Session (2)");
+  const save = pickView.getByRole("button", { name: "Save .feature" });
+  await expect(save).toBeHidden();
+  await pickView.getByLabel("Session name").fill("Checkout: bug bash");
+  await pickView.getByLabel("Session format").selectOption("Gherkin");
+  const download = page.waitForEvent("download");
+  await save.click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("checkout-bug-bash.feature");
+  const text = await readFile(await file.path(), "utf8");
+  expect(text).toMatch(/^Feature: Checkout: bug bash\n/);
+  expect(text.match(/^ {2}Scenario: /gm)).toHaveLength(2);
+  await press(inspector, "Copy session (2)");
+  await expect(pickView.locator(".status")).toContainText("Copied 2 findings as Gherkin");
+  expect(await readClipboard(inspector)).toBe(text);
+
+  await pickView.getByLabel("Session format").selectOption("Playwright test");
+  const nextDownload = page.waitForEvent("download");
+  await press(inspector, "Save .spec.ts");
+  expect((await nextDownload).suggestedFilename()).toBe("checkout-bug-bash.spec.ts");
 });
